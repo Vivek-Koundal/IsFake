@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
   AlertCircle,
@@ -24,25 +24,31 @@ import {
 import Login from "./Login.jsx";
 import { auth, firebaseConfigured } from "./firebase";
 
+const AsteroidBeltPlanet = lazy(() => import("./components/ui/asteroid-belt-planet"));
+
 const EMPTY_SAMPLE = [
   {
     id: "clickbait",
     title: "Clickbait",
+    detail: "Sensational claims",
     text: "BREAKING: Doctors hate this one simple trick! This miracle drink cures every disease overnight, and hospitals are hiding the truth.",
   },
   {
     id: "out-of-context-stat",
     title: "Out-of-context stat",
+    detail: "Missing poll details",
     text: "A viral post says 9 out of 10 people support the new policy. The post does not name a poll, explain who was surveyed, or give a date.",
   },
   {
     id: "satire",
     title: "Satire",
+    detail: "Opinion & satire cues",
     text: "The Moon has officially filed a noise complaint against Earth, saying the planet's late-night ocean waves are keeping it awake.",
   },
   {
     id: "verified-news",
     title: "Established reporting",
+    detail: "Source-backed report",
     text: "NASA's Perseverance rover landed in Jezero Crater on Mars on February 18, 2021.",
   },
 ];
@@ -325,8 +331,41 @@ function Dashboard({ user }) {
   const canAnalyze = inputMode === "url" ? Boolean(articleUrl.trim()) : Boolean(article.trim());
 
   return (
-    <div className="min-h-screen bg-ink text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-ink/95 backdrop-blur-xl">
+    <div className="relative isolate min-h-screen bg-ink text-slate-100">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <Suspense
+          fallback={
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_68%_34%,rgba(148,163,184,.16),transparent_38%)]" />
+          }
+        >
+          <AsteroidBeltPlanet
+            height="100%"
+            className="h-full w-full opacity-[.6]"
+            interactive={false}
+            shatter={false}
+            renderScale={0.48}
+            params={{
+              background: "#0f172a",
+              ink: "#bdc9d8",
+              center: [0.5, 0.56],
+              size: 0.9,
+              rocks: 1100,
+              speed: 0.22,
+              stipple: "dither",
+              stippleSize: 1.5,
+              stars: 0.55,
+              grain: 0.3,
+              exposure: 0.82,
+              seed: 7,
+            }}
+            aria-label="Animated asteroid belt background"
+          />
+        </Suspense>
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,.04),rgba(15,23,42,.18))]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,transparent,rgba(15,23,42,.14)_82%)]" />
+      </div>
+
+      <header className="sticky top-0 z-30 border-b border-slate-700/70 bg-ink/[.48] backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-7 lg:px-10">
           <a href="#" className="flex items-center gap-3 text-inherit no-underline" aria-label="IsFake home">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10 text-amber-300">
@@ -365,30 +404,73 @@ function Dashboard({ user }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1600px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10">
-        <section className="mb-7 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
-          <div className="max-w-3xl">
-            <div className="mono mb-3 flex items-center gap-2 text-[10px] uppercase tracking-[.18em] text-amber-300">
-              <span className="h-px w-6 bg-amber-400/70" /> Editorial intelligence / PS-HN-01
+      <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10">
+        <section className="relative mb-8 overflow-hidden rounded-[28px] border border-slate-600/[.65] bg-[#0b1220]/[.55] shadow-[0_28px_90px_rgba(0,0,0,.28)] backdrop-blur-md">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_18%_0%,rgba(14,165,233,.08),transparent_42%),linear-gradient(120deg,rgba(15,23,42,.28),rgba(8,15,28,.18))]" />
+          <div className="relative grid gap-8 p-6 sm:p-9 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,.8fr)] lg:items-center lg:p-12">
+            <div className="relative z-10 flex flex-col justify-center">
+              <div className="mono mb-5 flex items-center gap-2 text-[10px] uppercase tracking-[.2em] text-amber-300">
+                <span className="h-px w-7 bg-amber-400/80" /> Research desk <span className="text-slate-600">/</span> PS-HN-01
+              </div>
+              <h1 className="max-w-xl text-[2.4rem] font-semibold leading-[1.06] tracking-[-.055em] text-white sm:text-5xl">
+                Read between <span className="editorial font-normal italic text-amber-300">the lines.</span>
+              </h1>
+              <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300 sm:text-[15px] sm:leading-7">
+                Follow claims, sources, and missing context. Get a careful reading—not a binary truth verdict.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-sky-300/15 bg-sky-300/[.06] px-3 text-[11px] font-medium text-sky-100">
+                  <span className="h-1.5 w-1.5 rounded-full bg-sky-300" /> Evidence-led review
+                </span>
+                <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-slate-600/70 bg-slate-900/45 px-3 text-[11px] font-medium text-slate-300">
+                  <ShieldAlert size={13} className="text-amber-300" aria-hidden="true" /> Uncertainty stays visible
+                </span>
+              </div>
             </div>
-            <h1 className="max-w-2xl text-3xl font-semibold leading-tight tracking-[-.04em] text-white sm:text-[42px]">
-              Read between <span className="editorial font-normal italic text-amber-300">the lines.</span>
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400 sm:text-[15px]">
-              Examine claims, sourcing, and missing context — without reducing a complex story to a binary verdict.
-            </p>
+            <div className="relative z-10 hidden grid-cols-1 gap-3 border-l border-slate-700/70 pl-6 lg:grid">
+              {[
+                ["01", "Extract claims", "Surface exact statements that need checking."],
+                ["02", "Find evidence", "Compare fact-checks and trusted sources."],
+                ["03", "Keep context", "Show uncertainty instead of a binary verdict."],
+              ].map(([number, title, detail]) => (
+                <div key={number} className="flex items-start gap-3 rounded-xl border border-slate-600/50 bg-slate-950/[.15] p-3.5 backdrop-blur-sm">
+                  <span className="mono mt-0.5 text-[10px] text-sky-200/80">{number}</span>
+                  <div>
+                    <h2 className="text-xs font-semibold text-slate-100">{title}</h2>
+                    <p className="mt-1 text-[10px] leading-4 text-slate-400">{detail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="flex max-w-3xl flex-wrap gap-2 xl:max-w-[730px] xl:justify-end">
+        </section>
+
+        <section aria-labelledby="sample-heading" className="mb-7">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="mono text-[9px] uppercase tracking-[.2em] text-slate-500">Quick start</p>
+              <h2 id="sample-heading" className="mt-1 text-sm font-semibold text-slate-100">Explore a sample</h2>
+            </div>
+            <span className="text-[10px] text-slate-500">One click runs a complete analysis</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {sampleCases.map((sample) => (
               <button
                 key={sample.id}
                 type="button"
+                aria-label={`Analyze sample: ${sample.title}`}
                 onClick={() => chooseSample(sample)}
                 disabled={loading}
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-700/90 bg-slate-900/70 px-3 text-xs font-medium text-slate-300 transition hover:border-amber-400/50 hover:bg-amber-400/[.07] hover:text-amber-100 disabled:cursor-wait disabled:opacity-60"
+                className="group flex min-h-[62px] items-center gap-3 rounded-xl border border-slate-700/75 bg-slate-900/25 px-3.5 text-left backdrop-blur-md transition duration-200 hover:border-amber-300/35 hover:bg-slate-800/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-wait disabled:opacity-60"
               >
-                <Sparkles size={13} className="text-amber-400" aria-hidden="true" />
-                {sample.title}
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-300/15 bg-amber-300/[.07] text-amber-200 transition group-hover:border-amber-300/30 group-hover:bg-amber-300/10">
+                  <Sparkles size={15} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold text-slate-100">{sample.title}</span>
+                  <span className="mt-0.5 block truncate text-[10px] text-slate-500">{sample.detail}</span>
+                </span>
+                <ArrowUpRight size={14} className="shrink-0 text-slate-600 transition group-hover:text-amber-200" aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -402,8 +484,8 @@ function Dashboard({ user }) {
           </div>
         )}
 
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(350px,.88fr)_minmax(0,1.35fr)]">
-          <section className="overflow-hidden rounded-2xl border border-slate-800 bg-panel shadow-[0_18px_70px_rgba(0,0,0,.18)]">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] xl:gap-6">
+          <section className="overflow-hidden rounded-2xl border border-slate-700/80 bg-panel/[.6] shadow-[0_18px_70px_rgba(0,0,0,.2)] backdrop-blur-lg">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-slate-300"><Newspaper size={16} aria-hidden="true" /></span>
@@ -415,7 +497,7 @@ function Dashboard({ user }) {
               <span className="mono text-[10px] text-slate-500">{(inputMode === "url" ? articleUrl.length : article.length).toLocaleString()} / 20,000</span>
             </div>
             <div className="p-4 sm:p-5">
-              <div role="group" aria-label="Choose submission type" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-800 bg-[#0c1424] p-1">
+              <div role="group" aria-label="Choose submission type" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-700/80 bg-[#0c1424]/[.54] p-1 backdrop-blur-md">
                 {[
                   ["text", "Text", Type],
                   ["url", "Article URL", Link2],
@@ -442,14 +524,14 @@ function Dashboard({ user }) {
                     value={articleUrl}
                     onChange={(event) => setArticleUrl(event.target.value.slice(0, 2048))}
                     placeholder="https://news-site.example/article"
-                    className="min-h-12 w-full rounded-xl border border-slate-700/80 bg-[#0c1424] px-4 text-sm text-slate-200 placeholder:text-slate-600 focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
+                    className="min-h-12 w-full rounded-xl border border-slate-700/80 bg-[#0c1424]/[.54] px-4 text-sm text-slate-100 placeholder:text-slate-300 backdrop-blur-md focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
                   />
                   <p className="text-[11px] leading-5 text-slate-500">Fetches public article pages only. Private network links are blocked.</p>
                 </div>
               ) : (
                 <>
                   {inputMode === "image" && (
-                    <div className="mb-3 rounded-xl border border-slate-700/80 bg-[#0c1424] p-3">
+                    <div className="mb-3 rounded-xl border border-slate-700/80 bg-[#0c1424]/[.54] p-3 backdrop-blur-md">
                       <label htmlFor="image-upload" className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-600 px-3 text-xs font-medium text-slate-300 transition hover:border-sky-400/50 hover:bg-sky-400/[.04]">
                         {ocrLoading ? <LoaderCircle size={15} className="animate-spin text-sky-300" aria-hidden="true" /> : <Image size={15} className="text-sky-300" aria-hidden="true" />}
                         {ocrLoading ? "Extracting text in your browser…" : "Choose an image to OCR"}
@@ -466,7 +548,7 @@ function Dashboard({ user }) {
                     onChange={(event) => setArticle(event.target.value.slice(0, 20000))}
                     placeholder={inputMode === "image" ? "Extracted text will appear here. You can edit it before analysis." : "Paste the article or social post here…\n\nInclude the claim and any source or date shown."}
                     rows={inputMode === "image" ? 9 : 14}
-                    className="scrollbar-thin min-h-[240px] w-full resize-y rounded-xl border border-slate-700/80 bg-[#0c1424] p-4 text-[14px] leading-7 text-slate-200 placeholder:text-slate-600 focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
+                    className="scrollbar-thin min-h-[240px] w-full resize-y rounded-xl border border-slate-700/80 bg-[#0c1424]/[.54] p-4 text-[14px] leading-7 text-slate-100 placeholder:text-slate-300 backdrop-blur-md focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
                   />
                 </>
               )}
@@ -493,7 +575,7 @@ function Dashboard({ user }) {
           </section>
 
           <section className="min-w-0 space-y-5" aria-live="polite">
-            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-panel shadow-[0_18px_70px_rgba(0,0,0,.18)]">
+            <div className="overflow-hidden rounded-2xl border border-slate-700/80 bg-panel/[.6] shadow-[0_18px_70px_rgba(0,0,0,.18)] backdrop-blur-lg">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 px-5 py-5 sm:px-6">
                 <div>
                   <div className="mono mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-slate-500">
@@ -536,7 +618,7 @@ function Dashboard({ user }) {
                       </ul>
                     </div>
                   </div>
-                  <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0d1627] p-4">
+                  <div className="space-y-4 rounded-xl border border-slate-700/80 bg-[#0d1627]/[.58] p-4 backdrop-blur-md">
                     {SIGNALS.map(([key, title, description]) => {
                       const value = analysis.signals?.[key] ?? 0;
                       return (
@@ -569,7 +651,7 @@ function Dashboard({ user }) {
             </div>
 
             {record?.pipeline?.length > 0 && (
-              <details className="group overflow-hidden rounded-2xl border border-slate-800 bg-panel">
+              <details className="group overflow-hidden rounded-2xl border border-slate-700/80 bg-panel/[.6] backdrop-blur-lg">
                 <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-800/30">
                   <span className="flex items-center gap-2 text-sm font-semibold text-slate-200">
                     <FileSearch2 size={15} className="text-sky-300" aria-hidden="true" />
@@ -598,7 +680,7 @@ function Dashboard({ user }) {
               </details>
             )}
 
-            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-panel">
+            <div className="overflow-hidden rounded-2xl border border-slate-700/80 bg-panel/[.6] backdrop-blur-lg">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-amber-300"><FileSearch2 size={16} aria-hidden="true" /></span>
