@@ -507,7 +507,7 @@ function Dashboard({ user }) {
                     value={article}
                     onChange={(event) => setArticle(event.target.value.slice(0, 20000))}
                     placeholder={inputMode === "image" ? "Extracted text will appear here. You can edit it before analysis." : "Paste the article or social post here…\n\nInclude the claim and any source or date shown."}
-                    rows={inputMode === "image" ? 9 : 14}
+                    rows={inputMode === "image" ? 9 : 8}
                     className="scrollbar-thin min-h-[240px] w-full resize-y rounded-xl border border-slate-700/80 bg-[#0c1424]/[.06] p-4 text-[14px] leading-7 text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
                   />
                 </>
@@ -520,7 +520,7 @@ function Dashboard({ user }) {
                 type="button"
                 disabled={loading || ocrLoading || !canAnalyze}
                 onClick={() => runAnalysis(article, inputMode)}
-                className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 text-sm font-bold text-slate-950 shadow-[0_6px_25px_rgba(245,158,11,.12)] transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber px-5 text-sm font-bold text-slate-950 shadow-[0_6px_25px_rgba(245,158,11,.12)] transition hover:bg-amber/90 disabled:cursor-not-allowed disabled:opacity-80"
               >
                 {loading ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
                 {loading ? "Examining the text…" : "Analyze this submission"}
