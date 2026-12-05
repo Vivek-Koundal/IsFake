@@ -520,7 +520,7 @@ function Dashboard({ user }) {
                 type="button"
                 disabled={loading || ocrLoading || !canAnalyze}
                 onClick={() => runAnalysis(article, inputMode)}
-                className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber px-5 text-sm font-bold text-slate-950 shadow-[0_6px_25px_rgba(245,158,11,.12)] transition hover:bg-amber/90 disabled:cursor-not-allowed disabled:opacity-80"
+                className="silver-glow-card mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300/40 bg-panel/[.3] px-5 text-sm font-bold text-white shadow-[0_6px_25px_rgba(226,232,240,.12)] transition hover:border-slate-200/70 hover:bg-panel/[.42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-100"
               >
                 {loading ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
                 {loading ? "Examining the text…" : "Analyze this submission"}
@@ -573,7 +573,7 @@ function Dashboard({ user }) {
                     <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">{analysis.summary}</p>
                     <div className="silver-glow-card mt-4 rounded-xl border border-amber-400/15 bg-amber-400/[.06] p-3.5">
                       <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-amber-200"><Info size={14} aria-hidden="true" /> Uncertainty notes</div>
-                      <ul className="space-y-1.5 pl-4 text-[11px] leading-5 text-slate-400">
+                      <ul className="space-y-1.5 pl-4 text-[11px] leading-5 text-white">
                         {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
                       </ul>
                     </div>
