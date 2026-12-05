@@ -615,6 +615,7 @@ function Dashboard({ user }) {
         </Suspense>
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.04))]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,transparent,rgba(0,0,0,.04)_82%)]" />
+        <div className="dashboard-background-scrim absolute inset-0" />
       </div>
 
       <header className="sticky top-0 z-30 border-b border-slate-700/70 bg-ink/[.06] backdrop-blur-sm">
