@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
   AlertCircle,
@@ -91,7 +91,11 @@ function AnalysisPipelinePanel({ loading, record }) {
     }
 
     const startedAt = performance.now();
-    const durations = LOADING_PIPELINE_STAGES.map(() => 1200 + Math.random() * 2600);
+    const durations = LOADING_PIPELINE_STAGES.map(({ stage }) =>
+      stage === "Claim Extractor"
+        ? 15_000 + Math.random() * 4_000
+        : 700 + Math.random() * 2_100,
+    );
     setStageDurations(durations);
     setElapsedMs(0);
 
@@ -109,6 +113,8 @@ function AnalysisPipelinePanel({ loading, record }) {
     }
     return 0;
   }, [elapsedMs, stageDurations]);
+  const estimatedTimelineMs = stageDurations.reduce((total, duration) => total + duration, 0);
+  const estimatedTimelineFinished = stageDurations.length > 0 && elapsedMs >= estimatedTimelineMs;
 
   const hasResults = Array.isArray(record?.pipeline) && record.pipeline.length > 0;
   const stages = loading
@@ -137,7 +143,9 @@ function AnalysisPipelinePanel({ loading, record }) {
         {loading ? (
           <LoadingState
             key={activeStageIndex}
-            label={LOADING_PIPELINE_STAGES[activeStageIndex]?.stage || "Processing"}
+            label={estimatedTimelineFinished
+              ? "Waiting for analysis service"
+              : LOADING_PIPELINE_STAGES[activeStageIndex]?.stage || "Processing"}
             variant={["Drive", "Dots", "Orbit"][activeStageIndex % 3]}
           />
         ) : hasResults ? (
@@ -160,11 +168,13 @@ function AnalysisPipelinePanel({ loading, record }) {
       )}
       <ol className="analysis-pipeline__steps">
         {stages.map((step, index) => {
-          const isCurrent = loading && index === activeStageIndex;
-          const isEstimatedComplete = loading && index < activeStageIndex;
+          const isCurrent = loading && !estimatedTimelineFinished && index === activeStageIndex;
+          const isEstimatedComplete = loading && (estimatedTimelineFinished || index < activeStageIndex);
           const actualComplete = !loading && hasResults;
           const status = loading
-            ? isCurrent ? "Working" : isEstimatedComplete ? "Passed · estimate" : "Queued"
+            ? estimatedTimelineFinished
+              ? "Estimate complete"
+              : isCurrent ? "Working" : isEstimatedComplete ? "Passed · estimate" : "Queued"
             : hasResults
               ? `${step.status} · ${Number.isFinite(step.duration_ms) ? `${step.duration_ms} ms` : "timing unavailable"}`
               : "Ready";
@@ -172,6 +182,7 @@ function AnalysisPipelinePanel({ loading, record }) {
           return (
             <li
               key={`${step.stage}-${index}`}
+              title={step.detail}
               className={`analysis-pipeline__step${isCurrent ? " is-current" : ""}${actualComplete || isEstimatedComplete ? " is-complete" : ""}`}
             >
               <span className="analysis-pipeline__number">{index + 1}</span>
@@ -180,7 +191,7 @@ function AnalysisPipelinePanel({ loading, record }) {
                   <span>{step.stage}</span>
                   <span className="analysis-pipeline__status">{status}</span>
                 </div>
-                <p>{step.detail || "No stage details provided."}</p>
+                <p className="sr-only">{step.detail || "No stage details provided."}</p>
               </div>
             </li>
           );
@@ -285,6 +296,9 @@ function Dashboard({ user }) {
 
   const sampleCases = useMemo(() => EMPTY_SAMPLE, []);
   const analysis = record?.analysis;
+  const analysisBriefRef = useRef(null);
+  const analysisRecordBeforeLoadRef = useRef(record);
+  const wasLoadingRef = useRef(false);
   const selectedClaim = analysis?.claims?.find((claim) => claim.quote === selectedQuote);
   const factCheckStage = record?.pipeline?.find((step) => step.stage === "Fact-Check Lookup");
   const evidenceStage = record?.pipeline?.find((step) => step.stage === "Evidence Retriever");
@@ -305,6 +319,21 @@ function Dashboard({ user }) {
   useEffect(() => {
     setReportProgress(0);
   }, [record?.id]);
+
+  useEffect(() => {
+    if (loading) {
+      if (!wasLoadingRef.current) analysisRecordBeforeLoadRef.current = record;
+    } else if (wasLoadingRef.current && record && record !== analysisRecordBeforeLoadRef.current) {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      requestAnimationFrame(() => {
+        analysisBriefRef.current?.scrollIntoView({
+          behavior: reduceMotion ? "instant" : "smooth",
+          block: "start",
+        });
+      });
+    }
+    wasLoadingRef.current = loading;
+  }, [loading, record]);
 
   useEffect(() => {
     fetch("/api/health")
@@ -592,7 +621,7 @@ function Dashboard({ user }) {
           </div>
         )}
 
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] xl:gap-6">
+        <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] xl:gap-6">
           <div className="min-w-0 space-y-5">
           <section className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
@@ -685,10 +714,10 @@ function Dashboard({ user }) {
           </section>
           </div>
 
-          <section className="min-w-0 space-y-5" aria-live="polite">
+          <section className="analysis-side-stack min-w-0" aria-live="polite">
             <AnalysisPipelinePanel loading={loading} record={record} />
 
-            <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
+            <div className="analysis-claim-reader silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800/[.06] text-amber-300"><FileSearch2 size={16} aria-hidden="true" /></span>
@@ -701,7 +730,7 @@ function Dashboard({ user }) {
                 </div>
                 {record?.created_at && <span className="mono text-[10px] text-slate-500">{formatTime(record.created_at)}</span>}
               </div>
-              <div className="p-5 sm:p-6">
+              <div className="analysis-claim-reader__content p-5 sm:p-6">
                 <HighlightedText
                   text={record?.text || ""}
                   claims={analysis?.claims || []}
@@ -771,22 +800,23 @@ function Dashboard({ user }) {
               </button>
             </div>
 
-            <AnalysisBrief
-              analysis={analysis}
-              loading={loading}
-              riskStyle={riskStyle}
-              certaintyAvailable={certaintyAvailable}
-              certaintyValue={certaintyValue}
-              factCheckStatus={lookupStatus(factCheckStage)}
-              evidenceStatus={lookupStatus(evidenceStage)}
-              evidenceSources={evidenceSources}
-              reportProgress={reportProgress}
-              recordId={record?.id}
-              onScroll={updateReportProgress}
-              signals={SIGNALS}
-            />
           </section>
         </div>
+        <AnalysisBrief
+          sectionRef={analysisBriefRef}
+          analysis={analysis}
+          loading={loading}
+          riskStyle={riskStyle}
+          certaintyAvailable={certaintyAvailable}
+          certaintyValue={certaintyValue}
+          factCheckStatus={lookupStatus(factCheckStage)}
+          evidenceStatus={lookupStatus(evidenceStage)}
+          evidenceSources={evidenceSources}
+          reportProgress={reportProgress}
+          recordId={record?.id}
+          onScroll={updateReportProgress}
+          signals={SIGNALS}
+        />
         <footer className="mt-9 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-4 text-[10px] text-slate-600">
           <span>IsFake · AI-assisted verification cues</span>
           <span>{analysis?.source || "Analysis results require independent editorial judgment."}</span>
