@@ -544,7 +544,7 @@ function Dashboard({ user }) {
                   <h2 className="text-lg font-semibold tracking-tight text-white">Uncertainty &amp; risk signals</h2>
                   <p className="mt-1 text-xs text-slate-500">A reading aid, not a final determination</p>
                   {analysis && (
-                    <p role="status" className="silver-glow-card mt-2 max-w-xl rounded-lg border border-amber-400/20 bg-white/[.20] px-3 py-2 text-[10px] leading-5 text-amber-100/80">
+                    <p role="status" className="silver-glow-card mt-2 max-w-xl rounded-lg border border-amber-400/20 bg-white/[.20] px-3 py-2 text-[10px] font-bold leading-5 text-white">
                       {analysis.source === "Heuristic fallback"
                         ? "Heuristic-only result — the live model did not complete."
                         : analysis.source === "Pre-cached sample analysis"
@@ -567,13 +567,13 @@ function Dashboard({ user }) {
                 <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(245px,.88fr)]">
                   <div>
                     <div className="flex items-end gap-3">
-                      <span className="text-4xl font-semibold tracking-tight text-white">{analysis.certainty}<span className="text-xl text-slate-400">%</span></span>
-                      <span className="pb-1.5 text-xs text-slate-400">assessment certainty</span>
+                      <span className="text-4xl font-semibold tracking-tight text-white">{analysis.certainty}<span className="text-xl text-white">%</span></span>
+                      <span className="pb-1.5 text-xs font-bold text-white">assessment certainty</span>
                     </div>
-                    <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">{analysis.summary}</p>
+                    <p className="mt-3 max-w-xl text-sm font-bold leading-6 text-white">{analysis.summary}</p>
                     <div className="silver-glow-card mt-4 rounded-xl border border-amber-400/15 bg-white/[.20] p-3.5">
                       <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-amber-200"><Info size={14} aria-hidden="true" /> Uncertainty notes</div>
-                      <ul className="space-y-1.5 pl-4 text-[11px] leading-5 text-white">
+                      <ul className="space-y-1.5 pl-4 text-[11px] font-bold leading-5 text-white">
                         {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
                       </ul>
                     </div>
@@ -584,8 +584,8 @@ function Dashboard({ user }) {
                       return (
                         <div key={key} title={description}>
                           <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
-                            <span className="text-slate-300">{title}</span>
-                            <span className="mono text-slate-400">{value}%</span>
+                            <span className="font-bold text-white">{title}</span>
+                            <span className="mono font-bold text-white">{value}%</span>
                           </div>
                           <div className="signal-track h-1.5 overflow-hidden rounded-full">
                             <div
@@ -596,7 +596,7 @@ function Dashboard({ user }) {
                         </div>
                       );
                     })}
-                    <div className="border-t border-slate-800 pt-3 text-[10px] leading-4 text-slate-500">
+                    <div className="border-t border-slate-800 pt-3 text-[10px] font-bold leading-4 text-white">
                       Signals describe text patterns, not the accuracy of an article.
                     </div>
                   </div>
