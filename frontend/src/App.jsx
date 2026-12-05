@@ -152,6 +152,7 @@ function Dashboard({ user }) {
   const [record, setRecord] = useState(null);
   const [selectedQuote, setSelectedQuote] = useState("");
   const [loading, setLoading] = useState(false);
+  const [reportProgress, setReportProgress] = useState(0);
   const [error, setError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState([]);
@@ -170,6 +171,12 @@ function Dashboard({ user }) {
     if (stage.status === "completed") return "results found";
     if (stage.status === "cached" || stage.status === "hit") return "cached";
     return "no results or temporarily unavailable";
+  }
+
+  function updateReportProgress(event) {
+    const element = event.currentTarget;
+    const maxScroll = element.scrollHeight - element.clientHeight;
+    setReportProgress(maxScroll > 0 ? Math.round((element.scrollTop / maxScroll) * 100) : 0);
   }
 
   useEffect(() => {
@@ -230,6 +237,7 @@ function Dashboard({ user }) {
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new Error("Analysis service returned an invalid response.");
       }
+      setReportProgress(0);
       setRecord(payload);
       setArticle(payload.text || trimmed);
       if (historyOpen) loadHistory();
@@ -301,6 +309,7 @@ function Dashboard({ user }) {
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new Error("History service returned an invalid response.");
       }
+      setReportProgress(0);
       setRecord(payload);
       setArticle(payload.text);
       setArticleUrl(payload.source_url || "");
@@ -529,7 +538,8 @@ function Dashboard({ user }) {
                 type="button"
                 disabled={loading || ocrLoading || !canAnalyze}
                 onClick={() => runAnalysis(article, inputMode)}
-                className="silver-glow-card mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300/40 bg-panel/[.3] px-5 text-sm font-bold text-white shadow-[0_6px_25px_rgba(226,232,240,.12)] transition hover:border-slate-200/70 hover:bg-panel/[.42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-100"
+                aria-busy={loading}
+                className={`analysis-submit-button silver-glow-card mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300/40 bg-panel/[.3] px-5 text-sm font-bold text-white shadow-[0_6px_25px_rgba(226,232,240,.12)] transition hover:border-slate-200/70 hover:bg-panel/[.42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-100 ${loading ? "is-loading" : ""}`}
               >
                 {loading ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
                 {loading ? "Examining the text…" : "Analyze this submission"}
@@ -544,7 +554,8 @@ function Dashboard({ user }) {
           </section>
 
           <section className="min-w-0 space-y-5" aria-live="polite">
-            <div className="risk-output-card silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-100 shadow-none backdrop-blur-none">
+            <div className="risk-brief-glass silver-glow-card overflow-hidden rounded-2xl border border-white/25 bg-white/[.08] p-1.5 shadow-[0_22px_70px_rgba(0,0,0,.32)] backdrop-blur-xl">
+              <div className="risk-output-card overflow-hidden rounded-xl border border-white/60 bg-slate-100">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 px-5 py-5 sm:px-6">
                 <div>
                   <div className="mono mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-slate-500">
@@ -552,6 +563,13 @@ function Dashboard({ user }) {
                   </div>
                   <h2 className="text-lg font-semibold tracking-tight text-white">Uncertainty &amp; risk signals</h2>
                   <p className="mt-1 text-xs text-slate-500">A reading aid, not a final determination</p>
+                  {loading && (
+                    <div className="risk-loading-status" role="status">
+                      <span className="risk-loading-status__pulse" aria-hidden="true" />
+                      <span className="font-semibold">Review in progress</span>
+                      <span className="risk-loading-status__detail">Gathering claims and evidence</span>
+                    </div>
+                  )}
                   {analysis && (
                     <p role="status" className="silver-glow-card mt-2 max-w-xl rounded-lg border border-amber-400/20 bg-white/[.30] px-3 py-2 text-[10px] font-bold leading-5 text-white">
                       {analysis.source === "Heuristic fallback"
@@ -573,9 +591,9 @@ function Dashboard({ user }) {
               </div>
 
               {analysis ? (
-                <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(245px,.88fr)]">
-                  <div>
-                    <div className="flex items-end gap-3">
+                <>
+                  <div className="risk-report-overview">
+                    <div className="risk-report-score">
                       <span className="text-4xl font-semibold tracking-tight text-white">
                         {certaintyAvailable ? analysis.certainty : "N/A"}
                         {certaintyAvailable && <span className="text-xl text-white">%</span>}
@@ -584,71 +602,121 @@ function Dashboard({ user }) {
                         {certaintyAvailable ? "assessment certainty" : "no calibrated confidence score"}
                       </span>
                     </div>
-                    <p className="mt-3 max-w-xl text-sm font-bold leading-6 text-white">{analysis.summary}</p>
-                    <div className="silver-glow-card mt-4 rounded-xl border border-slate-700/80 bg-white/[.30] p-3.5">
-                      <div className="text-[11px] font-bold text-white">Independent evidence</div>
-                      {evidenceSources.length ? (
-                        <>
-                          <p className="mt-1 text-[10px] font-semibold leading-4 text-white">
-                            {evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} found. These are references to review, not proof on their own.
-                          </p>
-                          <div className="mt-2 space-y-2">
-                            {evidenceSources.slice(0, 3).map((source) => (
-                              <a
-                                key={source.url}
-                                href={source.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="block rounded-lg border border-slate-700/70 bg-white/[.20] px-2.5 py-2 transition hover:bg-white/[.25]"
-                              >
-                                <span className="block text-[10px] font-bold text-white">
-                                  {source.publisher} · {source.source_type || "Source"}
-                                </span>
-                                {source.snippet && (
-                                  <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
-                                    {source.snippet}
-                                  </span>
-                                )}
-                              </a>
-                            ))}
-                          </div>
-                        </>
-                      ) : (
-                        <p className="mt-1 text-[10px] font-semibold leading-4 text-white">
-                          No external sources were retrieved. No results does not establish whether the claim is accurate.
-                        </p>
-                      )}
+                    <p className="risk-report-summary text-sm font-bold leading-6 text-white">{analysis.summary}</p>
+                  </div>
+
+                  <div className="risk-report-guide">
+                    <div>
+                      <div className="risk-report-guide__eyebrow">Field notes / evidence trail</div>
+                      <div className="risk-report-guide__title">Read the signals behind this assessment</div>
                     </div>
-                    <div className="silver-glow-card mt-4 rounded-xl border border-amber-400/15 bg-white/[.30] p-3.5">
-                      <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-amber-200"><Info size={14} aria-hidden="true" /> Uncertainty notes</div>
-                      <ul className="space-y-1.5 pl-4 text-[11px] font-bold leading-5 text-white">
-                        {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
-                      </ul>
+                    <div className="risk-report-reading">
+                      <span className="mono">{reportProgress}%</span>
+                      <div
+                        className="risk-report-meter"
+                        role="progressbar"
+                        aria-label="Report reading progress"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={reportProgress}
+                      >
+                        <span style={{ width: `${reportProgress}%` }} />
+                      </div>
+                      <span className="risk-report-reading__hint">Scroll to explore</span>
                     </div>
                   </div>
-                  <div className="silver-glow-card space-y-4 rounded-xl border border-slate-700/80 bg-white/[.30] p-4 backdrop-blur-none">
-                    {SIGNALS.map(([key, title, description]) => {
-                      const value = analysis.signals?.[key] ?? 0;
-                      return (
-                        <div key={key} title={description}>
-                          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
-                            <span className="font-bold text-white">{title}</span>
-                            <span className="mono font-bold text-white">{value}%</span>
+
+                  <div
+                    key={record?.id || "current-analysis"}
+                    className="risk-report-scroll"
+                    role="region"
+                    aria-label="Analysis report details"
+                    tabIndex={0}
+                    onScroll={updateReportProgress}
+                  >
+                    <div className="risk-report-grid">
+                      <div className="space-y-4">
+                        <section className="risk-report-chapter">
+                          <div className="risk-report-chapter__heading">
+                            <span className="risk-report-chapter__number">01</span>
+                            <div>
+                              <h3>Independent evidence</h3>
+                              <p>{evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} · references to review, not proof</p>
+                            </div>
                           </div>
-                          <div className="signal-track h-1.5 overflow-hidden rounded-full">
-                            <div
-                              className={`signal-fill h-full rounded-full ${key === "source_attribution" || key === "context_completeness" ? "bg-sky-400" : value >= 70 ? "bg-orange-400" : "bg-amber-400"}`}
-                              style={{ width: `${value}%` }}
-                            />
+                          {evidenceSources.length ? (
+                            <div className="mt-4 space-y-2">
+                              {evidenceSources.slice(0, 3).map((source) => (
+                                <a
+                                  key={source.url}
+                                  href={source.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="risk-evidence-link"
+                                >
+                                  <span className="block text-[10px] font-bold text-white">
+                                    {source.publisher} · {source.source_type || "Source"}
+                                  </span>
+                                  {source.snippet && (
+                                    <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
+                                      {source.snippet}
+                                    </span>
+                                  )}
+                                </a>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-4 text-xs leading-5 text-slate-600">
+                              No external sources were retrieved. No results does not establish whether the claim is accurate.
+                            </p>
+                          )}
+                        </section>
+
+                        <section className="risk-report-chapter">
+                          <div className="risk-report-chapter__heading">
+                            <span className="risk-report-chapter__number">02</span>
+                            <div>
+                              <h3>Uncertainty notes</h3>
+                              <p>What this assessment cannot establish</p>
+                            </div>
+                          </div>
+                          <ul className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
+                            {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
+                          </ul>
+                        </section>
+                      </div>
+
+                      <section className="risk-report-chapter risk-report-signals">
+                        <div className="risk-report-chapter__heading">
+                          <span className="risk-report-chapter__number">03</span>
+                          <div>
+                            <h3>Signal profile</h3>
+                            <p>Text patterns, not a measure of truth</p>
                           </div>
                         </div>
-                      );
-                    })}
-                    <div className="border-t border-slate-800 pt-3 text-[10px] font-bold leading-4 text-white">
-                      Signals describe text patterns, not the accuracy of an article.
+                        <div className="mt-5 space-y-5">
+                          {SIGNALS.map(([key, title, description]) => {
+                            const value = analysis.signals?.[key] ?? 0;
+                            return (
+                              <div key={key} title={description}>
+                                <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                                  <span className="font-bold text-white">{title}</span>
+                                  <span className="mono font-bold text-white">{value}%</span>
+                                </div>
+                                <div className="signal-track h-1.5 overflow-hidden rounded-full">
+                                  <div
+                                    className={`signal-fill h-full rounded-full ${key === "source_attribution" || key === "context_completeness" ? "bg-sky-400" : value >= 70 ? "bg-orange-400" : "bg-amber-400"}`}
+                                    style={{ width: `${value}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
                     </div>
                   </div>
-                </div>
+                </>
               ) : (
                 <div className="flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center">
                   <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-700 bg-slate-800/[.06] text-slate-400"><MessageSquareText size={21} aria-hidden="true" /></span>
@@ -656,6 +724,7 @@ function Dashboard({ user }) {
                   <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">Paste a submission or choose a sample to inspect claims and context cues.</p>
                 </div>
               )}
+              </div>
             </div>
 
             {record?.pipeline?.length > 0 && (
