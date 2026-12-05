@@ -4,7 +4,6 @@ import {
   AlertCircle,
   ArrowUpRight,
   Check,
-  ChevronDown,
   ChevronRight,
   Clock3,
   FileSearch2,
@@ -14,7 +13,6 @@ import {
   Link2,
   LoaderCircle,
   LogOut,
-  MessageSquareText,
   Newspaper,
   Search,
   ShieldAlert,
@@ -22,10 +20,9 @@ import {
   Type,
   X,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Login from "./Login.jsx";
-import { CardSticky, ContainerScroll } from "./components/ui/cards-stack.jsx";
 import LoadingState from "./components/ui/loading-state.jsx";
+import AnalysisBrief from "./components/AnalysisBrief.jsx";
 import { auth, firebaseConfigured } from "./firebase";
 
 const AsteroidBeltPlanet = lazy(() => import("./components/ui/asteroid-belt-planet"));
@@ -113,9 +110,12 @@ function AnalysisPipelinePanel({ loading, record }) {
     return 0;
   }, [elapsedMs, stageDurations]);
 
-  if (!loading && !record?.pipeline?.length) return null;
-
-  const stages = loading ? LOADING_PIPELINE_STAGES : record.pipeline;
+  const hasResults = Array.isArray(record?.pipeline) && record.pipeline.length > 0;
+  const stages = loading
+    ? LOADING_PIPELINE_STAGES
+    : hasResults
+      ? record.pipeline
+      : LOADING_PIPELINE_STAGES;
   const totalTokens = (record?.metrics?.input_tokens || 0) + (record?.metrics?.output_tokens || 0);
 
   return (
@@ -125,7 +125,13 @@ function AnalysisPipelinePanel({ loading, record }) {
           <span className="analysis-pipeline__icon"><FileSearch2 size={16} aria-hidden="true" /></span>
           <div>
             <h2>Analysis pipeline</h2>
-            <p>{loading ? "Stage timings finalize when the report returns." : `${stages.length} processing stages`}</p>
+            <p>
+              {loading
+                ? "Stage timings finalize when the report returns."
+                : hasResults
+                  ? `${stages.length} processing stages`
+                  : "The stages used to build each report"}
+            </p>
           </div>
         </div>
         {loading ? (
@@ -134,7 +140,7 @@ function AnalysisPipelinePanel({ loading, record }) {
             label={LOADING_PIPELINE_STAGES[activeStageIndex]?.stage || "Processing"}
             variant={["Drive", "Dots", "Orbit"][activeStageIndex % 3]}
           />
-        ) : (
+        ) : hasResults ? (
           <div className="analysis-pipeline__metrics">
             <Clock3 size={13} aria-hidden="true" />
             <span>
@@ -143,6 +149,8 @@ function AnalysisPipelinePanel({ loading, record }) {
               {record?.metrics?.estimated_cost_usd != null ? ` · $${record.metrics.estimated_cost_usd}` : ""}
             </span>
           </div>
+        ) : (
+          <span className="analysis-pipeline__ready">Ready</span>
         )}
       </header>
       {loading && (
@@ -154,10 +162,12 @@ function AnalysisPipelinePanel({ loading, record }) {
         {stages.map((step, index) => {
           const isCurrent = loading && index === activeStageIndex;
           const isEstimatedComplete = loading && index < activeStageIndex;
-          const actualComplete = !loading;
+          const actualComplete = !loading && hasResults;
           const status = loading
             ? isCurrent ? "Working" : isEstimatedComplete ? "Passed · estimate" : "Queued"
-            : `${step.status} · ${Number.isFinite(step.duration_ms) ? `${step.duration_ms} ms` : "timing unavailable"}`;
+            : hasResults
+              ? `${step.status} · ${Number.isFinite(step.duration_ms) ? `${step.duration_ms} ms` : "timing unavailable"}`
+              : "Ready";
 
           return (
             <li
@@ -170,7 +180,7 @@ function AnalysisPipelinePanel({ loading, record }) {
                   <span>{step.stage}</span>
                   <span className="analysis-pipeline__status">{status}</span>
                 </div>
-                <p>{loading ? step.detail : step.detail || "No stage details provided."}</p>
+                <p>{step.detail || "No stage details provided."}</p>
               </div>
             </li>
           );
@@ -257,7 +267,6 @@ function HighlightedText({ text, claims, selectedQuote, onSelect }) {
 }
 
 function Dashboard({ user }) {
-  const prefersReducedMotion = useReducedMotion();
   const [inputMode, setInputMode] = useState("text");
   const [article, setArticle] = useState("");
   const [articleUrl, setArticleUrl] = useState("");
@@ -267,7 +276,6 @@ function Dashboard({ user }) {
   const [selectedQuote, setSelectedQuote] = useState("");
   const [loading, setLoading] = useState(false);
   const [reportProgress, setReportProgress] = useState(0);
-  const [reportExpanded, setReportExpanded] = useState(true);
   const [error, setError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState([]);
@@ -339,7 +347,6 @@ function Dashboard({ user }) {
     }
     if (sourceType !== "url") setArticle(trimmed);
     setLoading(true);
-    setReportExpanded(true);
     setError("");
     setSelectedQuote("");
     try {
@@ -421,7 +428,6 @@ function Dashboard({ user }) {
   async function openHistoryItem(item) {
     setHistoryOpen(false);
     setLoading(true);
-    setReportExpanded(true);
     setError("");
     try {
       const response = await fetch(`/api/history/${encodeURIComponent(item.id)}`);
@@ -677,244 +683,10 @@ function Dashboard({ user }) {
               )}
             </div>
           </section>
-          <AnalysisPipelinePanel loading={loading} record={record} />
           </div>
 
           <section className="min-w-0 space-y-5" aria-live="polite">
-            <div className="risk-brief-glass silver-glow-card overflow-hidden rounded-2xl border border-white/25 bg-white/[.08] p-1.5 shadow-[0_22px_70px_rgba(0,0,0,.32)] backdrop-blur-xl">
-              <header className="risk-brief-header">
-                <div className="risk-brief-header__copy">
-                  <div className="mono mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-slate-500">
-                    <span className="h-1.5 w-1.5 rounded-full bg-sky-400" /> Analysis brief
-                  </div>
-                  <h2 className="text-lg font-semibold tracking-tight text-white">Uncertainty &amp; risk signals</h2>
-                  <p className="mt-1 text-xs text-slate-500">A reading aid, not a final determination</p>
-                  {loading && (
-                    <div className="risk-loading-status" role="status">
-                      <span className="risk-loading-status__pulse" aria-hidden="true" />
-                      <span className="font-semibold">Review in progress</span>
-                      <span className="risk-loading-status__detail">Gathering claims and evidence</span>
-                    </div>
-                  )}
-                </div>
-                <div className="risk-brief-header__actions">
-                  {analysis && (
-                    <span className={`risk-brief-category ${riskStyle}`}>
-                      {analysis.category}
-                    </span>
-                  )}
-                  {analysis && (certaintyAvailable ? (
-                    <div
-                      className="risk-brief-confidence"
-                      role="meter"
-                      aria-label="Assessment certainty"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={certaintyValue}
-                      aria-valuetext={`${certaintyValue} out of 100`}
-                    >
-                      <div className="risk-brief-confidence__label">
-                        <span>Assessment certainty</span>
-                        <strong>{certaintyValue}<small> / 100</small></strong>
-                      </div>
-                      <div className="risk-brief-confidence__track">
-                        <span style={{ width: `${certaintyValue}%` }} />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="risk-brief-confidence risk-brief-confidence--unavailable">
-                      <span>Assessment certainty</span>
-                      <strong>Not calibrated</strong>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="risk-brief-toggle"
-                    aria-expanded={reportExpanded}
-                    aria-label={reportExpanded ? "Collapse analysis report" : "Expand analysis report"}
-                    onClick={() => setReportExpanded((expanded) => !expanded)}
-                  >
-                    <span>{reportExpanded ? "Collapse" : "Expand"}</span>
-                    <ChevronDown
-                      size={16}
-                      className={reportExpanded ? "risk-brief-toggle__icon is-open" : "risk-brief-toggle__icon"}
-                      aria-hidden="true"
-                    />
-                  </button>
-                </div>
-              </header>
-
-              <div
-                className={`risk-output-card overflow-hidden rounded-xl transition-colors duration-300 ${
-                  reportExpanded ? "border border-white/60 bg-slate-100" : "border border-transparent bg-transparent"
-                }`}
-              >
-                <AnimatePresence initial={false}>
-                  {reportExpanded && (
-                    <motion.div
-                      id="analysis-brief-content"
-                      key="analysis-brief-content"
-                      className="risk-brief-content"
-                      initial={{ height: 0, opacity: 0, y: -8 }}
-                      animate={{ height: "auto", opacity: 1, y: 0 }}
-                      exit={{ height: 0, opacity: 0, y: -8 }}
-                      transition={{
-                        duration: prefersReducedMotion ? 0 : 0.36,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                    >
-                {analysis ? (
-                <>
-                  <p role="status" className="risk-report-source-status">
-                    {analysis.source === "Heuristic fallback"
-                      ? "Heuristic-only result — the live model did not complete."
-                      : analysis.source === "Pre-cached sample analysis"
-                        ? "Illustrative sample result — not a live fact-check."
-                        : analysis.source === "Claim cache"
-                          ? "Reused a cached claim assessment."
-                          : "Model assessment; it does not prove a claim is accurate."}
-                    {" "}Independent sources: Google Fact Check {lookupStatus(factCheckStage)}; trusted-site search {lookupStatus(evidenceStage)}.
-                  </p>
-                  <div className="risk-report-overview">
-                    <p className="risk-report-summary text-sm font-bold leading-6 text-white">{analysis.summary}</p>
-                  </div>
-
-                  <div className="risk-report-guide">
-                    <div>
-                      <div className="risk-report-guide__eyebrow">Field notes / evidence trail</div>
-                      <div className="risk-report-guide__title">Read the signals behind this assessment</div>
-                    </div>
-                    <div className="risk-report-reading">
-                      <span className="mono">{reportProgress}%</span>
-                      <div
-                        className="risk-report-meter"
-                        role="progressbar"
-                        aria-label="Report reading progress"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={reportProgress}
-                      >
-                        <span style={{ width: `${reportProgress}%` }} />
-                      </div>
-                      <span className="risk-report-reading__hint">Scroll to explore</span>
-                    </div>
-                  </div>
-
-                  <div className="risk-report-grid">
-                      <div
-                        key={record?.id || "current-analysis"}
-                        className="risk-report-scroll"
-                        role="region"
-                        aria-label="Analysis report details"
-                        tabIndex={0}
-                        onScroll={updateReportProgress}
-                      >
-                        <ContainerScroll className="risk-report-card-stack space-y-4 py-1">
-                          <CardSticky
-                            index={1}
-                            incrementY={14}
-                            incrementZ={10}
-                          >
-                            <section className="risk-report-chapter risk-stack-card">
-                              <div className="risk-report-chapter__heading">
-                                <span className="risk-report-chapter__number">01</span>
-                                <div>
-                                  <h3>Independent evidence</h3>
-                                  <p>{evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} · references to review, not proof</p>
-                                </div>
-                              </div>
-                              {evidenceSources.length ? (
-                                <div className="mt-4 space-y-2">
-                                  {evidenceSources.slice(0, 3).map((source) => (
-                                    <a
-                                      key={source.url}
-                                      href={source.url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="risk-evidence-link"
-                                    >
-                                      <span className="block text-[10px] font-bold text-white">
-                                        {source.publisher} · {source.source_type || "Source"}
-                                      </span>
-                                      {source.snippet && (
-                                        <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
-                                          {source.snippet}
-                                        </span>
-                                      )}
-                                    </a>
-                                  ))}
-                                </div>
-                              ) : (
-                                <p className="mt-4 text-xs leading-5 text-slate-600">
-                                  No external sources were retrieved. No results does not establish whether the claim is accurate.
-                                </p>
-                              )}
-                            </section>
-                          </CardSticky>
-
-                          <CardSticky
-                            index={2}
-                            incrementY={14}
-                            incrementZ={10}
-                          >
-                            <section className="risk-report-chapter risk-stack-card">
-                              <div className="risk-report-chapter__heading risk-report-chapter__heading--uncertainty">
-                                <span className="risk-report-chapter__number">02</span>
-                                <div>
-                                  <h3>Uncertainty notes</h3>
-                                  <p>What this assessment cannot establish</p>
-                                </div>
-                              </div>
-                              <ul className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
-                                {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
-                              </ul>
-                            </section>
-                          </CardSticky>
-                        </ContainerScroll>
-                      </div>
-
-                      <section className="risk-report-chapter risk-report-signals">
-                        <div className="risk-report-chapter__heading">
-                          <span className="risk-report-chapter__number">03</span>
-                          <div>
-                            <h3>Signal profile</h3>
-                            <p>Text patterns, not a measure of truth</p>
-                          </div>
-                        </div>
-                        <div className="mt-5 space-y-5">
-                          {SIGNALS.map(([key, title, description]) => {
-                            const value = analysis.signals?.[key] ?? 0;
-                            return (
-                              <div key={key} title={description}>
-                                <div className="mb-2 flex items-center justify-between gap-3 text-xs">
-                                  <span className="font-bold text-white">{title}</span>
-                                  <span className="mono font-bold text-white">{value}%</span>
-                                </div>
-                                <div className="signal-track h-1.5 overflow-hidden rounded-full">
-                                  <div
-                                    className={`signal-fill h-full rounded-full ${key === "source_attribution" || key === "context_completeness" ? "bg-sky-400" : value >= 70 ? "bg-orange-400" : "bg-amber-400"}`}
-                                    style={{ width: `${value}%` }}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </section>
-                  </div>
-                </>
-              ) : (
-                <div className="flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center">
-                  <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-700 bg-slate-800/[.06] text-slate-400"><MessageSquareText size={21} aria-hidden="true" /></span>
-                  <p className="text-sm font-medium text-slate-300">Your analysis will appear here</p>
-                  <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">Paste a submission or choose a sample to inspect claims and context cues.</p>
-                </div>
-              )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
+            <AnalysisPipelinePanel loading={loading} record={record} />
 
             <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 sm:px-6">
@@ -998,6 +770,21 @@ function Dashboard({ user }) {
                 Before you share <ChevronRight size={14} aria-hidden="true" />
               </button>
             </div>
+
+            <AnalysisBrief
+              analysis={analysis}
+              loading={loading}
+              riskStyle={riskStyle}
+              certaintyAvailable={certaintyAvailable}
+              certaintyValue={certaintyValue}
+              factCheckStatus={lookupStatus(factCheckStage)}
+              evidenceStatus={lookupStatus(evidenceStage)}
+              evidenceSources={evidenceSources}
+              reportProgress={reportProgress}
+              recordId={record?.id}
+              onScroll={updateReportProgress}
+              signals={SIGNALS}
+            />
           </section>
         </div>
         <footer className="mt-9 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-4 text-[10px] text-slate-600">
