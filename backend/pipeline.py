@@ -206,6 +206,7 @@ def _lookup_fact_checks(claim: str) -> tuple[list[dict], str]:
                 {
                     "publisher": (review.get("publisher") or {}).get("name", "Fact-check publisher"),
                     "review_date": review.get("reviewDate"),
+                    "source_type": "Fact-check review",
                     "url": url,
                 }
             )
@@ -259,6 +260,7 @@ def _retrieve_evidence(claim: str) -> tuple[list[dict], str]:
             {
                 "publisher": publisher,
                 "content": str(item.get("content", ""))[:900],
+                "source_type": "Trusted-source article",
                 "url": url,
             }
         )
@@ -604,11 +606,20 @@ def analyze_submission(
                 "fact_check_links": _fact_check_links(quote),
                 "fact_checks": fact_checks,
                 "sources": [
-                    {"publisher": item["publisher"], "url": item["url"]}
+                    {
+                        "publisher": item["publisher"],
+                        "source_type": item.get("source_type", "Fact-check review"),
+                        "url": item["url"],
+                    }
                     for item in fact_checks
                 ]
                 + [
-                    {"publisher": item["publisher"], "url": item["url"]}
+                    {
+                        "publisher": item["publisher"],
+                        "source_type": item.get("source_type", "Trusted-source article"),
+                        "snippet": item.get("content", ""),
+                        "url": item["url"],
+                    }
                     for item in evidence
                 ],
                 "verifier": record.get("verification"),
@@ -638,19 +649,45 @@ def analyze_submission(
     model_source = (
         "Pre-cached sample analysis"
         if sample
+        else "Heuristic fallback"
+        if fallback_judgements
         else "NVIDIA NIM"
         if live_judgements > 0
         else "Claim cache"
         if metrics["cache_hits"] == len(entries)
         else "Heuristic fallback"
     )
+    summaries = {
+        "Low Risk Indicators": (
+            "No strong misinformation indicators were found in the available text and evidence. "
+            "This is not independent confirmation that every claim is accurate."
+        ),
+        "Needs Context": (
+            "Available context and evidence are insufficient to confirm or contradict the claim. "
+            "Review the linked sources for more information."
+        ),
+        "High Misinformation Indicators": (
+            "Strong misinformation indicators were found. Compare the claim with the linked sources; "
+            "this is a risk assessment, not a definitive verdict."
+        ),
+        "Satire / Opinion": (
+            "Satire or opinion cues were detected. Check any factual statements against independent sources."
+        ),
+    }
+    summary = (
+        "The live model could not evaluate the retrieved evidence. This fallback uses text cues only; "
+        "review the linked sources before drawing a conclusion."
+        if model_source == "Heuristic fallback"
+        else summaries[overall_category]
+    )
     analysis = {
         "category": overall_category,
-        "certainty": round(mean(item["certainty"] for item in claims)),
-        "summary": (
-            f"Reviewed {len(claims)} checkable claim(s). This category reflects available signals and sources; "
-            "it does not establish a definitive verdict."
+        "certainty": (
+            round(mean(item["certainty"] for item in claims))
+            if claims and all(item["certainty"] is not None for item in claims)
+            else None
         ),
+        "summary": summary,
         "uncertainty_notes": notes[:10],
         "signals": average_signals,
         "claims": claims,

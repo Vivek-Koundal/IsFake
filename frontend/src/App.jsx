@@ -314,6 +314,15 @@ function Dashboard({ user }) {
   }
 
   const riskStyle = CATEGORY_STYLE[analysis?.category] || CATEGORY_STYLE["Needs Context"];
+  const certaintyAvailable = analysis?.source !== "Heuristic fallback" && Number.isFinite(analysis?.certainty);
+  const evidenceSources = Array.isArray(analysis?.claims)
+    ? [...new Map(
+      analysis.claims
+        .flatMap((claim) => Array.isArray(claim.sources) ? claim.sources : [])
+        .filter((source) => source && typeof source.url === "string" && source.url)
+        .map((source) => [source.url, source]),
+    ).values()]
+    : [];
   const liveConnected = analysis?.source === "NVIDIA NIM";
   const serviceLabel = health?.status !== "ok"
     ? "API offline"
@@ -331,7 +340,7 @@ function Dashboard({ user }) {
   const canAnalyze = inputMode === "url" ? Boolean(articleUrl.trim()) : Boolean(article.trim());
 
   return (
-    <div className="relative isolate min-h-screen bg-ink text-slate-100">
+    <div className="dashboard-ui relative isolate min-h-screen bg-ink text-slate-100">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <Suspense
           fallback={
@@ -567,10 +576,49 @@ function Dashboard({ user }) {
                 <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(245px,.88fr)]">
                   <div>
                     <div className="flex items-end gap-3">
-                      <span className="text-4xl font-semibold tracking-tight text-white">{analysis.certainty}<span className="text-xl text-white">%</span></span>
-                      <span className="pb-1.5 text-xs font-bold text-white">assessment certainty</span>
+                      <span className="text-4xl font-semibold tracking-tight text-white">
+                        {certaintyAvailable ? analysis.certainty : "N/A"}
+                        {certaintyAvailable && <span className="text-xl text-white">%</span>}
+                      </span>
+                      <span className="pb-1.5 text-xs font-bold text-white">
+                        {certaintyAvailable ? "assessment certainty" : "no calibrated confidence score"}
+                      </span>
                     </div>
                     <p className="mt-3 max-w-xl text-sm font-bold leading-6 text-white">{analysis.summary}</p>
+                    <div className="silver-glow-card mt-4 rounded-xl border border-slate-700/80 bg-white/[.20] p-3.5">
+                      <div className="text-[11px] font-bold text-white">Independent evidence</div>
+                      {evidenceSources.length ? (
+                        <>
+                          <p className="mt-1 text-[10px] font-semibold leading-4 text-white">
+                            {evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} found. These are references to review, not proof on their own.
+                          </p>
+                          <div className="mt-2 space-y-2">
+                            {evidenceSources.slice(0, 3).map((source) => (
+                              <a
+                                key={source.url}
+                                href={source.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block rounded-lg border border-slate-700/70 bg-white/[.10] px-2.5 py-2 transition hover:bg-white/[.15]"
+                              >
+                                <span className="block text-[10px] font-bold text-white">
+                                  {source.publisher} · {source.source_type || "Source"}
+                                </span>
+                                {source.snippet && (
+                                  <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
+                                    {source.snippet}
+                                  </span>
+                                )}
+                              </a>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        <p className="mt-1 text-[10px] font-semibold leading-4 text-white">
+                          No external sources were retrieved. No results does not establish whether the claim is accurate.
+                        </p>
+                      )}
+                    </div>
                     <div className="silver-glow-card mt-4 rounded-xl border border-amber-400/15 bg-white/[.20] p-3.5">
                       <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-amber-200"><Info size={14} aria-hidden="true" /> Uncertainty notes</div>
                       <ul className="space-y-1.5 pl-4 text-[11px] font-bold leading-5 text-white">

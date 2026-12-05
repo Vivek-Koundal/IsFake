@@ -225,16 +225,12 @@ def _heuristic_analysis(text: str, reason: str) -> dict:
 
     if is_satire:
         category = "Satire / Opinion"
-        certainty = 66
     elif sensational_hits and not attributed:
         category = "High Misinformation Indicators"
-        certainty = 70
     elif numeric_hits or not attributed:
         category = "Needs Context"
-        certainty = 62
     else:
         category = "Low Risk Indicators"
-        certainty = 58
 
     candidates = []
     for sentence in (sensational_hits + numeric_hits + sentences):
@@ -260,7 +256,7 @@ def _heuristic_analysis(text: str, reason: str) -> dict:
     )
     result = {
         "category": category,
-        "certainty": certainty,
+        "certainty": None,
         "summary": (
             "A deterministic text-only review found language or sourcing cues that merit checking. "
             "This analysis does not establish whether the claims are accurate."
