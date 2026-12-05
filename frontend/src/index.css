@@ -1,0 +1,43 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: "DM Sans", sans-serif;
+  color: #e2e8f0;
+  background: #0f172a;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, textarea { font: inherit; }
+button { cursor: pointer; }
+::selection { color: #0f172a; background: #fbbf24; }
+:focus-visible { outline: 2px solid #38bdf8; outline-offset: 3px; }
+
+.editorial { font-family: "Newsreader", Georgia, serif; }
+.mono { font-family: "DM Mono", monospace; }
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+
+.claim-highlight {
+  border: 0;
+  border-bottom: 1px dashed #fbbf24;
+  border-radius: 2px;
+  padding: 0 1px;
+  color: #fff7db;
+  background: rgba(245, 158, 11, 0.18);
+  text-align: left;
+  line-height: inherit;
+}
+.claim-highlight:hover, .claim-highlight[aria-pressed="true"] { background: rgba(245, 158, 11, 0.34); }
+
+.signal-track { background: #263248; }
+.signal-fill { transition: width 500ms cubic-bezier(.2,.8,.2,1); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
