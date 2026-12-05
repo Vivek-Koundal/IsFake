@@ -37,6 +37,17 @@ Hackathon prototype for PS-HN-01: AI-assisted review of claims, sourcing, tone, 
 
    Firebase Web App configuration belongs in the Vite frontend environment (`VITE_FIREBASE_*`); do not put Firebase service-account private keys in the frontend.
 
+## Deploy both services on Vercel
+
+The root `vercel.json` config uses Vercel Services to build the `frontend/` and `backend/` folders as separate services in one Vercel project and route them through one deployment URL. Requests under `/api/` go to FastAPI; all other paths go to the Vite frontend.
+
+1. Import this repository into Vercel and keep the project root set to the repository root (`.`), not either subfolder. The configuration uses Vercel Services, which is currently a beta feature.
+2. Add the `VITE_FIREBASE_*` values from `frontend/.env.example` to Vercel for the frontend build.
+3. Add backend variables such as `NVIDIA_API_KEY`, `FACT_CHECK_API`, and `TAVILY_API_KEY` to Vercel's environment settings. Keep these values in Vercel; do not commit local `.env` files. Leave `DATABASE_PATH` unset to use the temporary Vercel path.
+4. Deploy. The frontend calls `/api/...` on the same origin, so no separate backend URL is needed.
+
+Vercel's function filesystem is temporary. When `VERCEL` is set, IsFake writes SQLite data to `/tmp/isfake-history.db` so requests can run, but analysis history and cache are not durable across function instances or deployments. Persistent production history requires migrating the SQLite storage to a managed database.
+
 ## Notes
 
 - Configure `NVIDIA_API_KEY`, `NVIDIA_MODEL`, and `NIM_TIMEOUT_SECONDS` in `backend/.env`. The default is `nvidia/nemotron-3-ultra-550b-a55b`; the previously configured Llama 3.1 Nemotron Ultra model reached end of life and returns HTTP 410. Set `ENABLE_VERIFIER=true` to run the optional second-pass model review.

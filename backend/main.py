@@ -24,7 +24,12 @@ load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger(__name__)
 
-DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(Path(__file__).with_name("history.db"))))
+DEFAULT_DATABASE_PATH = (
+    "/tmp/isfake-history.db"
+    if os.getenv("VERCEL")
+    else str(Path(__file__).with_name("history.db"))
+)
+DATABASE_PATH = Path(os.getenv("DATABASE_PATH") or DEFAULT_DATABASE_PATH)
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 CACHE_TTL_DAYS = 7
 

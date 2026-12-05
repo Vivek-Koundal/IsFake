@@ -27,3 +27,4 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 coverage/
+.vercel/
