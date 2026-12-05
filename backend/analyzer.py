@@ -23,7 +23,7 @@ RiskCategory = Literal[
 ]
 
 MODEL_NAME = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
-DEFAULT_TIMEOUT = 25.0
+DEFAULT_TIMEOUT = 60.0
 
 
 class Claim(BaseModel):

@@ -1,12 +1,35 @@
 import json
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from pipeline import analyze_submission
+from pipeline import _call_json, analyze_submission
 
 
 class HeuristicFallbackTests(unittest.TestCase):
+    def test_json_call_accepts_a_valid_object_wrapped_in_fence(self):
+        response = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content='```json\n{"category":"Needs Context"}\n```')
+                )
+            ],
+            usage=None,
+        )
+        client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(create=lambda **kwargs: response)
+            )
+        )
+        metrics = {"model_calls": 0, "input_tokens": 0, "output_tokens": 0}
+
+        with patch("pipeline._get_client", return_value=client):
+            result = _call_json("test-model", "system", "user", 100, metrics)
+
+        self.assertEqual(result, {"category": "Needs Context"})
+        self.assertEqual(metrics["model_calls"], 1)
+
     def test_model_parse_failure_does_not_report_certainty_and_keeps_retrieved_sources(self):
         def extract_claim(text, language, metrics):
             metrics["model_calls"] = 1

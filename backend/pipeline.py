@@ -123,7 +123,13 @@ def _call_json(model: str, system_prompt: str, user_prompt: str, max_tokens: int
     content = response.choices[0].message.content
     if not content:
         raise ValueError("The model returned an empty response.")
-    payload = json.loads(content)
+    try:
+        payload = json.loads(content)
+    except json.JSONDecodeError:
+        object_start = content.find("{")
+        if object_start < 0:
+            raise
+        payload, _ = json.JSONDecoder().raw_decode(content[object_start:])
     if not isinstance(payload, dict):
         raise ValueError("The model response was not a JSON object.")
     return payload
