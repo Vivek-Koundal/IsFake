@@ -430,7 +430,7 @@ function Dashboard({ user }) {
                 aria-label={`Analyze sample: ${sample.title}`}
                 onClick={() => chooseSample(sample)}
                 disabled={loading}
-                className="silver-glow-card group flex min-h-[62px] items-center gap-3 rounded-xl border border-slate-700/75 bg-white/[.20] px-3.5 text-left backdrop-blur-none transition duration-200 hover:border-amber-300/35 hover:bg-white/[.25] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-wait disabled:opacity-60"
+                className="silver-glow-card group flex min-h-[62px] items-center gap-3 rounded-xl border border-slate-700/75 bg-white/[.30] px-3.5 text-left backdrop-blur-none transition duration-200 hover:border-amber-300/35 hover:bg-white/[.35] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-wait disabled:opacity-60"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-300/15 bg-amber-300/[.06] text-amber-200 transition group-hover:border-amber-300/30 group-hover:bg-amber-300/10">
                   <Sparkles size={15} aria-hidden="true" />
@@ -446,7 +446,7 @@ function Dashboard({ user }) {
         </section>
 
         {error && (
-          <div role="alert" className="silver-glow-card mb-5 flex items-center gap-3 rounded-xl border border-orange-400/30 bg-white/[.20] px-4 py-3 text-sm text-orange-100">
+          <div role="alert" className="silver-glow-card mb-5 flex items-center gap-3 rounded-xl border border-orange-400/30 bg-white/[.30] px-4 py-3 text-sm text-orange-100">
             <AlertCircle size={17} className="shrink-0 text-orange-300" aria-hidden="true" />
             <span>{error}</span>
             <button type="button" className="ml-auto rounded p-1 text-orange-200 hover:text-white" aria-label="Dismiss error" onClick={() => setError("")}><X size={16} /></button>
@@ -454,7 +454,7 @@ function Dashboard({ user }) {
         )}
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] xl:gap-6">
-          <section className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.20] shadow-none backdrop-blur-none">
+          <section className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800/[.06] text-slate-300"><Newspaper size={16} aria-hidden="true" /></span>
@@ -500,7 +500,7 @@ function Dashboard({ user }) {
               ) : (
                 <>
                   {inputMode === "image" && (
-                    <div className="silver-glow-card mb-3 rounded-xl border border-slate-700/80 bg-white/[.20] p-3 backdrop-blur-none">
+                    <div className="silver-glow-card mb-3 rounded-xl border border-slate-700/80 bg-white/[.30] p-3 backdrop-blur-none">
                       <label htmlFor="image-upload" className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-600 px-3 text-xs font-medium text-slate-300 transition hover:border-sky-400/50 hover:bg-sky-400/[.04]">
                         {ocrLoading ? <LoaderCircle size={15} className="animate-spin text-sky-300" aria-hidden="true" /> : <Image size={15} className="text-sky-300" aria-hidden="true" />}
                         {ocrLoading ? "Extracting text in your browser…" : "Choose an image to OCR"}
@@ -544,7 +544,7 @@ function Dashboard({ user }) {
           </section>
 
           <section className="min-w-0 space-y-5" aria-live="polite">
-            <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.20] shadow-none backdrop-blur-none">
+            <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 px-5 py-5 sm:px-6">
                 <div>
                   <div className="mono mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-slate-500">
@@ -553,7 +553,7 @@ function Dashboard({ user }) {
                   <h2 className="text-lg font-semibold tracking-tight text-white">Uncertainty &amp; risk signals</h2>
                   <p className="mt-1 text-xs text-slate-500">A reading aid, not a final determination</p>
                   {analysis && (
-                    <p role="status" className="silver-glow-card mt-2 max-w-xl rounded-lg border border-amber-400/20 bg-white/[.20] px-3 py-2 text-[10px] font-bold leading-5 text-white">
+                    <p role="status" className="silver-glow-card mt-2 max-w-xl rounded-lg border border-amber-400/20 bg-white/[.30] px-3 py-2 text-[10px] font-bold leading-5 text-white">
                       {analysis.source === "Heuristic fallback"
                         ? "Heuristic-only result — the live model did not complete."
                         : analysis.source === "Pre-cached sample analysis"
@@ -585,7 +585,7 @@ function Dashboard({ user }) {
                       </span>
                     </div>
                     <p className="mt-3 max-w-xl text-sm font-bold leading-6 text-white">{analysis.summary}</p>
-                    <div className="silver-glow-card mt-4 rounded-xl border border-slate-700/80 bg-white/[.20] p-3.5">
+                    <div className="silver-glow-card mt-4 rounded-xl border border-slate-700/80 bg-white/[.30] p-3.5">
                       <div className="text-[11px] font-bold text-white">Independent evidence</div>
                       {evidenceSources.length ? (
                         <>
@@ -599,7 +599,7 @@ function Dashboard({ user }) {
                                 href={source.url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="block rounded-lg border border-slate-700/70 bg-white/[.10] px-2.5 py-2 transition hover:bg-white/[.15]"
+                                className="block rounded-lg border border-slate-700/70 bg-white/[.20] px-2.5 py-2 transition hover:bg-white/[.25]"
                               >
                                 <span className="block text-[10px] font-bold text-white">
                                   {source.publisher} · {source.source_type || "Source"}
@@ -619,14 +619,14 @@ function Dashboard({ user }) {
                         </p>
                       )}
                     </div>
-                    <div className="silver-glow-card mt-4 rounded-xl border border-amber-400/15 bg-white/[.20] p-3.5">
+                    <div className="silver-glow-card mt-4 rounded-xl border border-amber-400/15 bg-white/[.30] p-3.5">
                       <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-amber-200"><Info size={14} aria-hidden="true" /> Uncertainty notes</div>
                       <ul className="space-y-1.5 pl-4 text-[11px] font-bold leading-5 text-white">
                         {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
                       </ul>
                     </div>
                   </div>
-                  <div className="silver-glow-card space-y-4 rounded-xl border border-slate-700/80 bg-white/[.20] p-4 backdrop-blur-none">
+                  <div className="silver-glow-card space-y-4 rounded-xl border border-slate-700/80 bg-white/[.30] p-4 backdrop-blur-none">
                     {SIGNALS.map(([key, title, description]) => {
                       const value = analysis.signals?.[key] ?? 0;
                       return (
@@ -659,7 +659,7 @@ function Dashboard({ user }) {
             </div>
 
             {record?.pipeline?.length > 0 && (
-              <details className="silver-glow-card group overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.20] backdrop-blur-none">
+              <details className="silver-glow-card group overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
                 <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-800/10">
                   <span className="flex items-center gap-2 text-sm font-semibold text-slate-200">
                     <FileSearch2 size={15} className="text-sky-300" aria-hidden="true" />
@@ -688,7 +688,7 @@ function Dashboard({ user }) {
               </details>
             )}
 
-            <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.20] backdrop-blur-none">
+            <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800/[.06] text-amber-300"><FileSearch2 size={16} aria-hidden="true" /></span>
@@ -709,7 +709,7 @@ function Dashboard({ user }) {
                   onSelect={(quote) => setSelectedQuote((current) => current === quote ? "" : quote)}
                 />
                 {selectedClaim && (
-                  <div className="silver-glow-card mt-5 rounded-xl border border-amber-400/25 bg-white/[.20] p-4">
+                  <div className="silver-glow-card mt-5 rounded-xl border border-amber-400/25 bg-white/[.30] p-4">
                     <div className="flex items-start gap-3">
                       <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-400/[.06] text-amber-300"><ShieldAlert size={15} aria-hidden="true" /></span>
                       <div className="min-w-0 flex-1">
@@ -746,14 +746,14 @@ function Dashboard({ user }) {
                   </div>
                 )}
                 {analysis && !analysis.claims?.length && (
-                  <div className="silver-glow-card mt-4 rounded-lg border border-slate-700/70 bg-white/[.20] px-3 py-2.5 text-xs leading-5 text-slate-400">
+                  <div className="silver-glow-card mt-4 rounded-lg border border-slate-700/70 bg-white/[.30] px-3 py-2.5 text-xs leading-5 text-slate-400">
                     No exact passage was extracted. Read the full submission and check claims independently.
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="silver-glow-card flex flex-col justify-between gap-4 rounded-2xl border border-sky-400/15 bg-white/[.20] p-4 sm:flex-row sm:items-center sm:px-5">
+            <div className="silver-glow-card flex flex-col justify-between gap-4 rounded-2xl border border-sky-400/15 bg-white/[.30] p-4 sm:flex-row sm:items-center sm:px-5">
               <div className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-400/[.06] text-sky-300"><Info size={16} aria-hidden="true" /></span>
                 <div>
@@ -781,7 +781,7 @@ function Dashboard({ user }) {
       {historyOpen && (
         <div className="fixed inset-0 z-50">
           <button type="button" className="absolute inset-0 cursor-default bg-black/65 backdrop-blur-[2px]" aria-label="Close history drawer" onClick={() => setHistoryOpen(false)} />
-          <aside role="dialog" aria-modal="true" aria-labelledby="history-title" className="silver-glow-card scrollbar-thin absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-slate-700 bg-white/[.20] shadow-2xl backdrop-blur-none">
+          <aside role="dialog" aria-modal="true" aria-labelledby="history-title" className="silver-glow-card scrollbar-thin absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-slate-700 bg-white/[.30] shadow-2xl backdrop-blur-none">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-5">
               <div>
                 <h2 id="history-title" className="text-base font-semibold text-white">Analysis history</h2>
@@ -793,7 +793,7 @@ function Dashboard({ user }) {
               {historyLoading ? (
                 <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-400"><LoaderCircle size={16} className="animate-spin" /> Loading saved analyses</div>
               ) : history.length ? history.map((item) => (
-                <button key={item.id} type="button" onClick={() => openHistoryItem(item)} className="silver-glow-card group w-full rounded-xl border border-slate-800 bg-white/[.20] p-4 text-left transition hover:border-slate-600 hover:bg-white/[.25]">
+                <button key={item.id} type="button" onClick={() => openHistoryItem(item)} className="silver-glow-card group w-full rounded-xl border border-slate-800 bg-white/[.30] p-4 text-left transition hover:border-slate-600 hover:bg-white/[.35]">
                   <div className="flex items-center justify-between gap-3">
                     <span className={`rounded-full border px-2 py-1 text-[9px] font-semibold ${CATEGORY_STYLE[item.category] || CATEGORY_STYLE["Needs Context"]}`}>{item.category}</span>
                     <ChevronRight size={15} className="text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-slate-300" aria-hidden="true" />
@@ -815,7 +815,7 @@ function Dashboard({ user }) {
 
       {shareOpen && analysis && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setShareOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="share-title" className="silver-glow-card w-full max-w-lg rounded-2xl border border-slate-700 bg-white/[.20] p-5 shadow-2xl backdrop-blur-none sm:p-7">
+          <section role="dialog" aria-modal="true" aria-labelledby="share-title" className="silver-glow-card w-full max-w-lg rounded-2xl border border-slate-700 bg-white/[.30] p-5 shadow-2xl backdrop-blur-none sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="mono text-[10px] uppercase tracking-[.16em] text-sky-300">A moment of context</div>
@@ -831,7 +831,7 @@ function Dashboard({ user }) {
                 ["Look for missing context", "Are dates, location, sample size, or surrounding details included?"],
                 ["Compare independent reporting", "Do reliable outlets describe the same details and limitations?"],
               ].map(([title, detail]) => (
-                <div key={title} className="silver-glow-card flex gap-3 rounded-xl border border-slate-800 bg-white/[.20] p-3">
+                <div key={title} className="silver-glow-card flex gap-3 rounded-xl border border-slate-800 bg-white/[.30] p-3">
                   <span className="mt-0.5 text-sky-300"><Check size={15} aria-hidden="true" /></span>
                   <div><h3 className="text-xs font-semibold text-slate-200">{title}</h3><p className="mt-1 text-[11px] leading-5 text-slate-400">{detail}</p></div>
                 </div>
