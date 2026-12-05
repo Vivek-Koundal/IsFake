@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import Login from "./Login.jsx";
+import { CardSticky, ContainerScroll } from "./components/ui/cards-stack.jsx";
 import { auth, firebaseConfigured } from "./firebase";
 
 const AsteroidBeltPlanet = lazy(() => import("./components/ui/asteroid-belt-planet"));
@@ -635,56 +636,60 @@ function Dashboard({ user }) {
                     onScroll={updateReportProgress}
                   >
                     <div className="risk-report-grid">
-                      <div className="space-y-4">
-                        <section className="risk-report-chapter">
-                          <div className="risk-report-chapter__heading">
-                            <span className="risk-report-chapter__number">01</span>
-                            <div>
-                              <h3>Independent evidence</h3>
-                              <p>{evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} · references to review, not proof</p>
+                      <ContainerScroll className="risk-report-card-stack space-y-4 py-1">
+                        <CardSticky index={1} incrementY={14} incrementZ={10}>
+                          <section className="risk-report-chapter risk-stack-card">
+                            <div className="risk-report-chapter__heading">
+                              <span className="risk-report-chapter__number">01</span>
+                              <div>
+                                <h3>Independent evidence</h3>
+                                <p>{evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} · references to review, not proof</p>
+                              </div>
                             </div>
-                          </div>
-                          {evidenceSources.length ? (
-                            <div className="mt-4 space-y-2">
-                              {evidenceSources.slice(0, 3).map((source) => (
-                                <a
-                                  key={source.url}
-                                  href={source.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="risk-evidence-link"
-                                >
-                                  <span className="block text-[10px] font-bold text-white">
-                                    {source.publisher} · {source.source_type || "Source"}
-                                  </span>
-                                  {source.snippet && (
-                                    <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
-                                      {source.snippet}
+                            {evidenceSources.length ? (
+                              <div className="mt-4 space-y-2">
+                                {evidenceSources.slice(0, 3).map((source) => (
+                                  <a
+                                    key={source.url}
+                                    href={source.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="risk-evidence-link"
+                                  >
+                                    <span className="block text-[10px] font-bold text-white">
+                                      {source.publisher} · {source.source_type || "Source"}
                                     </span>
-                                  )}
-                                </a>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="mt-4 text-xs leading-5 text-slate-600">
-                              No external sources were retrieved. No results does not establish whether the claim is accurate.
-                            </p>
-                          )}
-                        </section>
+                                    {source.snippet && (
+                                      <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
+                                        {source.snippet}
+                                      </span>
+                                    )}
+                                  </a>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="mt-4 text-xs leading-5 text-slate-600">
+                                No external sources were retrieved. No results does not establish whether the claim is accurate.
+                              </p>
+                            )}
+                          </section>
+                        </CardSticky>
 
-                        <section className="risk-report-chapter">
-                          <div className="risk-report-chapter__heading">
-                            <span className="risk-report-chapter__number">02</span>
-                            <div>
-                              <h3>Uncertainty notes</h3>
-                              <p>What this assessment cannot establish</p>
+                        <CardSticky index={2} incrementY={14} incrementZ={10}>
+                          <section className="risk-report-chapter risk-stack-card">
+                            <div className="risk-report-chapter__heading">
+                              <span className="risk-report-chapter__number">02</span>
+                              <div>
+                                <h3>Uncertainty notes</h3>
+                                <p>What this assessment cannot establish</p>
+                              </div>
                             </div>
-                          </div>
-                          <ul className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
-                            {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
-                          </ul>
-                        </section>
-                      </div>
+                            <ul className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
+                              {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
+                            </ul>
+                          </section>
+                        </CardSticky>
+                      </ContainerScroll>
 
                       <section className="risk-report-chapter risk-report-signals">
                         <div className="risk-report-chapter__heading">

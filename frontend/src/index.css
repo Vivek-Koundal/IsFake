@@ -228,6 +228,24 @@ a { cursor: pointer; }
   min-width: 0;
 }
 
+.risk-report-card-stack {
+  transform-style: preserve-3d;
+}
+
+.risk-stack-card {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07), inset 0 1px rgba(255, 255, 255, 0.85);
+}
+
+.risk-report-card-stack > :first-child .risk-stack-card {
+  background: rgba(245, 245, 245, 0.9);
+}
+
+.risk-report-card-stack > :nth-child(2) .risk-stack-card {
+  background: rgba(229, 229, 229, 0.94);
+}
+
 .risk-report-chapter {
   padding: 1rem;
   border: 1px solid rgba(64, 64, 64, 0.14);
@@ -321,6 +339,12 @@ a { cursor: pointer; }
   .risk-report-grid {
     grid-template-columns: minmax(0, 1fr);
     padding: 0.4rem 1rem 1rem;
+  }
+
+  .risk-report-card-stack > * {
+    position: static !important;
+    top: auto !important;
+    z-index: auto !important;
   }
 }
 
