@@ -345,8 +345,8 @@ function Dashboard({ user }) {
             shatter={false}
             renderScale={0.48}
             params={{
-              background: "#0f172a",
-              ink: "#bdc9d8",
+              background: "#050505",
+              ink: "#f5f5f5",
               center: [0.5, 0.56],
               size: 0.9,
               rocks: 1100,
@@ -361,8 +361,8 @@ function Dashboard({ user }) {
             aria-label="Animated asteroid belt background"
           />
         </Suspense>
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,.02),rgba(15,23,42,.04))]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,transparent,rgba(15,23,42,.04)_82%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.04))]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,transparent,rgba(0,0,0,.04)_82%)]" />
       </div>
 
       <header className="sticky top-0 z-30 border-b border-slate-700/70 bg-ink/[.06] backdrop-blur-sm">
@@ -380,7 +380,7 @@ function Dashboard({ user }) {
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden max-w-40 truncate text-xs text-slate-400 md:block">{user.email}</span>
             <span className={`hidden items-center gap-2 rounded-full border px-3 py-2 text-[10px] font-semibold sm:inline-flex ${liveConnected ? "border-sky-400/25 bg-sky-400/[.06] text-sky-200" : "border-slate-700 bg-slate-800/[.06] text-slate-300"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${liveConnected ? "bg-sky-400 shadow-[0_0_10px_#0ea5e9]" : "bg-amber-400"}`} />
+              <span className={`h-1.5 w-1.5 rounded-full ${liveConnected ? "bg-sky-400 shadow-[0_0_10px_#e5e5e5]" : "bg-amber-400"}`} />
               {serviceLabel}
             </span>
             <button
@@ -457,7 +457,7 @@ function Dashboard({ user }) {
               <span className="mono text-[10px] text-slate-500">{(inputMode === "url" ? articleUrl.length : article.length).toLocaleString()} / 20,000</span>
             </div>
             <div className="p-4 sm:p-5">
-              <div role="group" aria-label="Choose submission type" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-700/80 bg-[#0c1424]/[.06] p-1 backdrop-blur-none">
+              <div role="group" aria-label="Choose submission type" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-1 backdrop-blur-none">
                 {[
                   ["text", "Text", Type],
                   ["url", "Article URL", Link2],
@@ -484,14 +484,14 @@ function Dashboard({ user }) {
                     value={articleUrl}
                     onChange={(event) => setArticleUrl(event.target.value.slice(0, 2048))}
                     placeholder="https://news-site.example/article"
-                    className="min-h-12 w-full rounded-xl border border-slate-700/80 bg-[#0c1424]/[.06] px-4 text-sm text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
+                    className="min-h-12 w-full rounded-xl border border-slate-700/80 bg-neutral-950/[.06] px-4 text-sm text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
                   />
                   <p className="text-[11px] leading-5 text-slate-500">Fetches public article pages only. Private network links are blocked.</p>
                 </div>
               ) : (
                 <>
                   {inputMode === "image" && (
-                    <div className="silver-glow-card mb-3 rounded-xl border border-slate-700/80 bg-[#0c1424]/[.06] p-3 backdrop-blur-none">
+                    <div className="silver-glow-card mb-3 rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-3 backdrop-blur-none">
                       <label htmlFor="image-upload" className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-600 px-3 text-xs font-medium text-slate-300 transition hover:border-sky-400/50 hover:bg-sky-400/[.04]">
                         {ocrLoading ? <LoaderCircle size={15} className="animate-spin text-sky-300" aria-hidden="true" /> : <Image size={15} className="text-sky-300" aria-hidden="true" />}
                         {ocrLoading ? "Extracting text in your browser…" : "Choose an image to OCR"}
@@ -508,7 +508,7 @@ function Dashboard({ user }) {
                     onChange={(event) => setArticle(event.target.value.slice(0, 20000))}
                     placeholder={inputMode === "image" ? "Extracted text will appear here. You can edit it before analysis." : "Paste the article or social post here…\n\nInclude the claim and any source or date shown."}
                     rows={inputMode === "image" ? 9 : 8}
-                    className="scrollbar-thin min-h-[240px] w-full resize-y rounded-xl border border-slate-700/80 bg-[#0c1424]/[.06] p-4 text-[14px] leading-7 text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
+                    className="scrollbar-thin min-h-[240px] w-full resize-y rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-4 text-[14px] leading-7 text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
                   />
                 </>
               )}
@@ -578,7 +578,7 @@ function Dashboard({ user }) {
                       </ul>
                     </div>
                   </div>
-                  <div className="silver-glow-card space-y-4 rounded-xl border border-slate-700/80 bg-[#0d1627]/[.06] p-4 backdrop-blur-none">
+                  <div className="silver-glow-card space-y-4 rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-4 backdrop-blur-none">
                     {SIGNALS.map(([key, title, description]) => {
                       const value = analysis.signals?.[key] ?? 0;
                       return (
@@ -733,7 +733,7 @@ function Dashboard({ user }) {
       {historyOpen && (
         <div className="fixed inset-0 z-50">
           <button type="button" className="absolute inset-0 cursor-default bg-black/65 backdrop-blur-[2px]" aria-label="Close history drawer" onClick={() => setHistoryOpen(false)} />
-          <aside role="dialog" aria-modal="true" aria-labelledby="history-title" className="silver-glow-card scrollbar-thin absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-slate-700 bg-[#111b2d]/[.06] shadow-2xl backdrop-blur-none">
+          <aside role="dialog" aria-modal="true" aria-labelledby="history-title" className="silver-glow-card scrollbar-thin absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-slate-700 bg-panel/[.06] shadow-2xl backdrop-blur-none">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-5">
               <div>
                 <h2 id="history-title" className="text-base font-semibold text-white">Analysis history</h2>
@@ -767,7 +767,7 @@ function Dashboard({ user }) {
 
       {shareOpen && analysis && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setShareOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="share-title" className="silver-glow-card w-full max-w-lg rounded-2xl border border-slate-700 bg-[#111b2d]/[.06] p-5 shadow-2xl backdrop-blur-none sm:p-7">
+          <section role="dialog" aria-modal="true" aria-labelledby="share-title" className="silver-glow-card w-full max-w-lg rounded-2xl border border-slate-700 bg-panel/[.06] p-5 shadow-2xl backdrop-blur-none sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="mono text-[10px] uppercase tracking-[.16em] text-sky-300">A moment of context</div>
