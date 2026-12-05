@@ -13,6 +13,8 @@ import {
   Link2,
   LoaderCircle,
   LogOut,
+  Mic,
+  MicOff,
   Newspaper,
   Search,
   ShieldAlert,
@@ -281,6 +283,9 @@ function Dashboard({ user }) {
   const [inputMode, setInputMode] = useState("text");
   const [article, setArticle] = useState("");
   const [articleUrl, setArticleUrl] = useState("");
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceInterim, setVoiceInterim] = useState("");
+  const speechRecognitionRef = useRef(null);
   const [imagePreview, setImagePreview] = useState("");
   const [ocrLoading, setOcrLoading] = useState(false);
   const [record, setRecord] = useState(null);
@@ -349,6 +354,10 @@ function Dashboard({ user }) {
     if (imagePreview) URL.revokeObjectURL(imagePreview);
   }, [imagePreview]);
 
+  useEffect(() => () => {
+    speechRecognitionRef.current?.abort();
+  }, []);
+
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
     try {
@@ -367,6 +376,72 @@ function Dashboard({ user }) {
   useEffect(() => {
     if (historyOpen) loadHistory();
   }, [historyOpen, loadHistory]);
+
+  function toggleVoiceInput() {
+    if (voiceListening) {
+      speechRecognitionRef.current?.stop();
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setError("Voice dictation is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      let finalTranscript = "";
+      let interimTranscript = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal) finalTranscript += result[0].transcript;
+      }
+      for (let index = 0; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (!result.isFinal) interimTranscript += result[0].transcript;
+      }
+      if (finalTranscript) {
+        setArticle((current) => {
+          const separator = current && !/\s$/.test(current) ? " " : "";
+          return `${current}${separator}${finalTranscript}`.slice(0, 20_000);
+        });
+      }
+      setVoiceInterim(interimTranscript.trim());
+    };
+    recognition.onerror = (event) => {
+      const messages = {
+        "audio-capture": "No microphone was found. Connect a microphone and try again.",
+        "not-allowed": "Microphone access was denied. Allow microphone access in your browser and try again.",
+        "service-not-allowed": "The browser blocked speech recognition.",
+        "no-speech": "No speech was detected. Try speaking closer to the microphone.",
+        network: "Speech recognition is unavailable due to a network error.",
+      };
+      setError(messages[event.error] || "Voice dictation stopped unexpectedly.");
+    };
+    recognition.onend = () => {
+      if (speechRecognitionRef.current === recognition) {
+        speechRecognitionRef.current = null;
+        setVoiceListening(false);
+        setVoiceInterim("");
+      }
+    };
+
+    try {
+      speechRecognitionRef.current = recognition;
+      recognition.start();
+      setVoiceListening(true);
+      setVoiceInterim("");
+      setError("");
+    } catch (startError) {
+      speechRecognitionRef.current = null;
+      setVoiceListening(false);
+      setError(`Could not start voice dictation: ${startError.message}`);
+    }
+  }
 
   async function runAnalysis(text = article, sourceType = inputMode) {
     const trimmed = text.trim();
@@ -581,8 +656,8 @@ function Dashboard({ user }) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10">
-        <section aria-labelledby="sample-heading" className="mb-7">
+      <main className="dashboard-main relative z-10 mx-auto max-w-[1600px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10">
+        <section aria-labelledby="sample-heading" className="dashboard-samples mb-7">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="mono text-[9px] uppercase tracking-[.2em] text-slate-500">Quick start</p>
@@ -598,7 +673,7 @@ function Dashboard({ user }) {
                 aria-label={`Analyze sample: ${sample.title}`}
                 onClick={() => chooseSample(sample)}
                 disabled={loading}
-                className="silver-glow-card group flex min-h-[62px] items-center gap-3 rounded-xl border border-slate-700/75 bg-white/[.30] px-3.5 text-left backdrop-blur-none transition duration-200 hover:border-amber-300/35 hover:bg-white/[.35] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-wait disabled:opacity-60"
+                className="dashboard-sample-card silver-glow-card group flex min-h-[62px] items-center gap-3 rounded-xl border border-slate-700/75 bg-white/[.30] px-3.5 text-left backdrop-blur-none transition duration-200 hover:border-amber-300/35 hover:bg-white/[.35] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-wait disabled:opacity-60"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-300/15 bg-amber-300/[.06] text-amber-200 transition group-hover:border-amber-300/30 group-hover:bg-amber-300/10">
                   <Sparkles size={15} aria-hidden="true" />
@@ -621,9 +696,9 @@ function Dashboard({ user }) {
           </div>
         )}
 
-        <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] xl:gap-6">
+        <div className="dashboard-content-grid grid items-stretch gap-5 lg:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] lg:gap-6">
           <div className="min-w-0 space-y-5">
-          <section className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
+          <section className="dashboard-source-material silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800/[.06] text-slate-300"><Newspaper size={16} aria-hidden="true" /></span>
@@ -634,8 +709,8 @@ function Dashboard({ user }) {
               </div>
               <span className="mono text-[10px] text-slate-500">{(inputMode === "url" ? articleUrl.length : article.length).toLocaleString()} / 20,000</span>
             </div>
-            <div className="p-4 sm:p-5">
-              <div role="group" aria-label="Choose submission type" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-1 backdrop-blur-none">
+            <div className="dashboard-source-material__body p-4 sm:p-5">
+              <div role="group" aria-label="Choose submission type" className="dashboard-source-material__tabs mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-1 backdrop-blur-none">
                 {[
                   ["text", "Text", Type],
                   ["url", "Article URL", Link2],
@@ -686,11 +761,29 @@ function Dashboard({ user }) {
                     onChange={(event) => setArticle(event.target.value.slice(0, 20000))}
                     placeholder={inputMode === "image" ? "Extracted text will appear here. You can edit it before analysis." : "Paste the article or social post here…\n\nInclude the claim and any source or date shown."}
                     rows={inputMode === "image" ? 9 : 8}
-                    className="scrollbar-thin min-h-[240px] w-full resize-y rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-4 text-[14px] leading-7 text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
+                    className="dashboard-source-material__textarea scrollbar-thin w-full resize-y rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-4 text-[14px] leading-7 text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
                   />
+                  <div className="mt-2 flex min-h-10 items-center justify-between gap-3">
+                    <p className="text-[11px] leading-5 text-slate-500" aria-live="polite">
+                      {voiceListening
+                        ? voiceInterim ? `Listening… ${voiceInterim}` : "Listening… speak now."
+                        : "Dictate into this field using your microphone."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={toggleVoiceInput}
+                      disabled={loading || ocrLoading}
+                      aria-label={voiceListening ? "Stop voice dictation" : "Start voice dictation"}
+                      aria-pressed={voiceListening}
+                      className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-50 ${voiceListening ? "border-red-400/40 bg-red-400/10 text-red-200 hover:bg-red-400/15" : "border-slate-700 bg-slate-900/20 text-slate-300 hover:border-slate-500 hover:text-white"}`}
+                    >
+                      {voiceListening ? <MicOff size={15} aria-hidden="true" /> : <Mic size={15} aria-hidden="true" />}
+                      {voiceListening ? "Stop dictation" : "Dictate"}
+                    </button>
+                  </div>
                 </>
               )}
-              <div className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-500">
+              <div className="dashboard-source-material__notice mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-500">
                 <Info size={14} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
                 <p>Risk and context signals only — not a definitive verdict or a replacement for newsroom review.</p>
               </div>
@@ -699,7 +792,7 @@ function Dashboard({ user }) {
                 disabled={loading || ocrLoading || !canAnalyze}
                 onClick={() => runAnalysis(article, inputMode)}
                 aria-busy={loading}
-                className={`analysis-submit-button silver-glow-card mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300/40 bg-panel/[.3] px-5 text-sm font-bold text-white shadow-[0_6px_25px_rgba(226,232,240,.12)] transition hover:border-slate-200/70 hover:bg-panel/[.42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-100 ${loading ? "is-loading" : ""}`}
+                className={`dashboard-source-material__analyze analysis-submit-button silver-glow-card mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300/40 bg-panel/[.3] px-5 text-sm font-bold text-white shadow-[0_6px_25px_rgba(226,232,240,.12)] transition hover:border-slate-200/70 hover:bg-panel/[.42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-100 ${loading ? "is-loading" : ""}`}
               >
                 {loading ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
                 {loading ? "Examining the text…" : "Analyze this submission"}

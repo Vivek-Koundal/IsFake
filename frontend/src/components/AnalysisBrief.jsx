@@ -22,14 +22,14 @@ export default function AnalysisBrief({
   return (
     <motion.section
       ref={sectionRef}
-      className="min-w-0"
+      className="analysis-brief-section min-w-0"
       aria-label="Analysis brief"
       initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.1 }}
       transition={{ duration: prefersReducedMotion ? 0 : 0.42, ease: "easeOut" }}
     >
-      <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,.2)] backdrop-blur-none">
+      <div className="analysis-brief-surface overflow-hidden rounded-2xl p-1.5">
         <header className="risk-brief-header">
           <div className="risk-brief-header__copy">
             <div className="mono mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-slate-500">
