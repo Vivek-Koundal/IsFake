@@ -80,3 +80,4 @@ button { cursor: pointer; }
 .dashboard-ui [class~="text-lg"] { font-size: calc(1.125rem + 2px); }
 .dashboard-ui [class~="text-xl"] { font-size: calc(1.25rem + 2px); }
 .dashboard-ui [class~="text-4xl"] { font-size: calc(2.25rem + 2px); }
+.dashboard-ui .risk-output-card [class*="text-"]:not(svg) { color: #0f172a; }

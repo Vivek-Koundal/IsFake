@@ -544,7 +544,7 @@ function Dashboard({ user }) {
           </section>
 
           <section className="min-w-0 space-y-5" aria-live="polite">
-            <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
+            <div className="risk-output-card silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-100 shadow-none backdrop-blur-none">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 px-5 py-5 sm:px-6">
                 <div>
                   <div className="mono mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-slate-500">
