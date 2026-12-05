@@ -1,0 +1,29 @@
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+**/*service-account*.json
+**/firebase-adminsdk-*.json
+*.pem
+*.key
+
+# Local databases and generated runtime data
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.log
+firebase-debug.log
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+coverage/
