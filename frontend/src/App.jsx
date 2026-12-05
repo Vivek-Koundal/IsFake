@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowUpRight,
   Check,
+  ChevronDown,
   ChevronRight,
   Clock3,
   FileSearch2,
@@ -21,8 +22,10 @@ import {
   Type,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Login from "./Login.jsx";
 import { CardSticky, ContainerScroll } from "./components/ui/cards-stack.jsx";
+import LoadingState from "./components/ui/loading-state.jsx";
 import { auth, firebaseConfigured } from "./firebase";
 
 const AsteroidBeltPlanet = lazy(() => import("./components/ui/asteroid-belt-planet"));
@@ -61,12 +64,121 @@ const SIGNALS = [
   ["context_completeness", "Context completeness", "Whether dates, scope, and surrounding context are present"],
 ];
 
+const LOADING_PIPELINE_STAGES = [
+  { stage: "Input Normalizer", detail: "Preparing and validating the submission." },
+  { stage: "Claim Extractor", detail: "Finding claims that can be checked." },
+  { stage: "Cache Lookup", detail: "Checking for previously analyzed claims." },
+  { stage: "Fact-Check Lookup", detail: "Searching independent fact-check references." },
+  { stage: "Evidence Retriever", detail: "Gathering supporting context and sources." },
+  { stage: "Judge", detail: "Assessing claims against the available evidence." },
+  { stage: "Verifier", detail: "Running an optional second-pass review." },
+  { stage: "Aggregator + Store", detail: "Assembling the report and saving the run." },
+];
+
 const CATEGORY_STYLE = {
   "Low Risk Indicators": "border-sky-400/30 bg-sky-400/[.06] text-sky-200",
   "Needs Context": "border-amber-400/30 bg-amber-400/[.06] text-amber-200",
   "High Misinformation Indicators": "border-orange-400/30 bg-orange-400/[.06] text-orange-200",
   "Satire / Opinion": "border-violet-400/30 bg-violet-400/[.06] text-violet-200",
 };
+
+function AnalysisPipelinePanel({ loading, record }) {
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [stageDurations, setStageDurations] = useState([]);
+
+  useEffect(() => {
+    if (!loading) {
+      setElapsedMs(0);
+      setStageDurations([]);
+      return undefined;
+    }
+
+    const startedAt = performance.now();
+    const durations = LOADING_PIPELINE_STAGES.map(() => 1200 + Math.random() * 2600);
+    setStageDurations(durations);
+    setElapsedMs(0);
+
+    const timer = setInterval(() => {
+      setElapsedMs(performance.now() - startedAt);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [loading]);
+
+  const activeStageIndex = useMemo(() => {
+    let remaining = elapsedMs;
+    for (let index = 0; index < stageDurations.length; index += 1) {
+      if (remaining < stageDurations[index] || index === stageDurations.length - 1) return index;
+      remaining -= stageDurations[index];
+    }
+    return 0;
+  }, [elapsedMs, stageDurations]);
+
+  if (!loading && !record?.pipeline?.length) return null;
+
+  const stages = loading ? LOADING_PIPELINE_STAGES : record.pipeline;
+  const totalTokens = (record?.metrics?.input_tokens || 0) + (record?.metrics?.output_tokens || 0);
+
+  return (
+    <section className="analysis-pipeline silver-glow-card" aria-label="Analysis pipeline">
+      <header className="analysis-pipeline__header">
+        <div className="analysis-pipeline__heading">
+          <span className="analysis-pipeline__icon"><FileSearch2 size={16} aria-hidden="true" /></span>
+          <div>
+            <h2>Analysis pipeline</h2>
+            <p>{loading ? "Stage timings finalize when the report returns." : `${stages.length} processing stages`}</p>
+          </div>
+        </div>
+        {loading ? (
+          <LoadingState
+            key={activeStageIndex}
+            label={LOADING_PIPELINE_STAGES[activeStageIndex]?.stage || "Processing"}
+            variant={["Drive", "Dots", "Orbit"][activeStageIndex % 3]}
+          />
+        ) : (
+          <div className="analysis-pipeline__metrics">
+            <Clock3 size={13} aria-hidden="true" />
+            <span>
+              {Number.isFinite(record?.metrics?.latency_ms) ? `${record.metrics.latency_ms} ms` : "Timing unavailable"}
+              {totalTokens > 0 ? ` · ${totalTokens} tokens` : ""}
+              {record?.metrics?.estimated_cost_usd != null ? ` · $${record.metrics.estimated_cost_usd}` : ""}
+            </span>
+          </div>
+        )}
+      </header>
+      {loading && (
+        <p className="analysis-pipeline__note">
+          The active stage is an estimated visual timeline; completed rows below use server timings.
+        </p>
+      )}
+      <ol className="analysis-pipeline__steps">
+        {stages.map((step, index) => {
+          const isCurrent = loading && index === activeStageIndex;
+          const isEstimatedComplete = loading && index < activeStageIndex;
+          const actualComplete = !loading;
+          const status = loading
+            ? isCurrent ? "Working" : isEstimatedComplete ? "Passed · estimate" : "Queued"
+            : `${step.status} · ${Number.isFinite(step.duration_ms) ? `${step.duration_ms} ms` : "timing unavailable"}`;
+
+          return (
+            <li
+              key={`${step.stage}-${index}`}
+              className={`analysis-pipeline__step${isCurrent ? " is-current" : ""}${actualComplete || isEstimatedComplete ? " is-complete" : ""}`}
+            >
+              <span className="analysis-pipeline__number">{index + 1}</span>
+              <div className="analysis-pipeline__step-copy">
+                <div className="analysis-pipeline__step-heading">
+                  <span>{step.stage}</span>
+                  <span className="analysis-pipeline__status">{status}</span>
+                </div>
+                <p>{loading ? step.detail : step.detail || "No stage details provided."}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 function formatTime(value) {
   if (!value) return "";
@@ -145,6 +257,7 @@ function HighlightedText({ text, claims, selectedQuote, onSelect }) {
 }
 
 function Dashboard({ user }) {
+  const prefersReducedMotion = useReducedMotion();
   const [inputMode, setInputMode] = useState("text");
   const [article, setArticle] = useState("");
   const [articleUrl, setArticleUrl] = useState("");
@@ -154,7 +267,7 @@ function Dashboard({ user }) {
   const [selectedQuote, setSelectedQuote] = useState("");
   const [loading, setLoading] = useState(false);
   const [reportProgress, setReportProgress] = useState(0);
-  const [activeReportCard, setActiveReportCard] = useState(0);
+  const [reportExpanded, setReportExpanded] = useState(true);
   const [error, setError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState([]);
@@ -179,20 +292,10 @@ function Dashboard({ user }) {
     const element = event.currentTarget;
     const maxScroll = element.scrollHeight - element.clientHeight;
     setReportProgress(maxScroll > 0 ? Math.round((element.scrollTop / maxScroll) * 100) : 0);
-
-    const scrollTop = element.getBoundingClientRect().top;
-    let activeCard = 0;
-    element.querySelectorAll(".risk-stack-item").forEach((card, index) => {
-      if (card.getBoundingClientRect().top <= scrollTop + (index + 1) * 14 + 1) {
-        activeCard = index;
-      }
-    });
-    setActiveReportCard(activeCard);
   }
 
   useEffect(() => {
     setReportProgress(0);
-    setActiveReportCard(0);
   }, [record?.id]);
 
   useEffect(() => {
@@ -236,6 +339,7 @@ function Dashboard({ user }) {
     }
     if (sourceType !== "url") setArticle(trimmed);
     setLoading(true);
+    setReportExpanded(true);
     setError("");
     setSelectedQuote("");
     try {
@@ -317,6 +421,7 @@ function Dashboard({ user }) {
   async function openHistoryItem(item) {
     setHistoryOpen(false);
     setLoading(true);
+    setReportExpanded(true);
     setError("");
     try {
       const response = await fetch(`/api/history/${encodeURIComponent(item.id)}`);
@@ -340,6 +445,9 @@ function Dashboard({ user }) {
 
   const riskStyle = CATEGORY_STYLE[analysis?.category] || CATEGORY_STYLE["Needs Context"];
   const certaintyAvailable = analysis?.source !== "Heuristic fallback" && Number.isFinite(analysis?.certainty);
+  const certaintyValue = certaintyAvailable
+    ? Math.max(0, Math.min(100, analysis.certainty))
+    : null;
   const evidenceSources = Array.isArray(analysis?.claims)
     ? [...new Map(
       analysis.claims
@@ -479,6 +587,7 @@ function Dashboard({ user }) {
         )}
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] xl:gap-6">
+          <div className="min-w-0 space-y-5">
           <section className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
               <div className="flex items-center gap-3">
@@ -568,12 +677,13 @@ function Dashboard({ user }) {
               )}
             </div>
           </section>
+          <AnalysisPipelinePanel loading={loading} record={record} />
+          </div>
 
           <section className="min-w-0 space-y-5" aria-live="polite">
             <div className="risk-brief-glass silver-glow-card overflow-hidden rounded-2xl border border-white/25 bg-white/[.08] p-1.5 shadow-[0_22px_70px_rgba(0,0,0,.32)] backdrop-blur-xl">
-              <div className="risk-output-card overflow-hidden rounded-xl border border-white/60 bg-slate-100">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 px-5 py-5 sm:px-6">
-                <div>
+              <header className="risk-brief-header">
+                <div className="risk-brief-header__copy">
                   <div className="mono mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-slate-500">
                     <span className="h-1.5 w-1.5 rounded-full bg-sky-400" /> Analysis brief
                   </div>
@@ -586,28 +696,85 @@ function Dashboard({ user }) {
                       <span className="risk-loading-status__detail">Gathering claims and evidence</span>
                     </div>
                   )}
-                  {analysis && (
-                    <p role="status" className="silver-glow-card mt-2 max-w-xl rounded-lg border border-amber-400/20 bg-white/[.30] px-3 py-2 text-[10px] font-bold leading-5 text-white">
-                      {analysis.source === "Heuristic fallback"
-                        ? "Heuristic-only result — the live model did not complete."
-                        : analysis.source === "Pre-cached sample analysis"
-                          ? "Illustrative sample result — not a live fact-check."
-                          : analysis.source === "Claim cache"
-                            ? "Reused a cached claim assessment."
-                            : "Model assessment; it does not prove a claim is accurate."}
-                      {" "}Independent sources: Google Fact Check {lookupStatus(factCheckStage)}; trusted-site search {lookupStatus(evidenceStage)}.
-                    </p>
-                  )}
                 </div>
-                {analysis && (
-                  <span className={`inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-semibold ${riskStyle}`}>
-                    {analysis.category}
-                  </span>
-                )}
-              </div>
+                <div className="risk-brief-header__actions">
+                  {analysis && (
+                    <span className={`risk-brief-category ${riskStyle}`}>
+                      {analysis.category}
+                    </span>
+                  )}
+                  {analysis && (certaintyAvailable ? (
+                    <div
+                      className="risk-brief-confidence"
+                      role="meter"
+                      aria-label="Assessment certainty"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={certaintyValue}
+                      aria-valuetext={`${certaintyValue} out of 100`}
+                    >
+                      <div className="risk-brief-confidence__label">
+                        <span>Assessment certainty</span>
+                        <strong>{certaintyValue}<small> / 100</small></strong>
+                      </div>
+                      <div className="risk-brief-confidence__track">
+                        <span style={{ width: `${certaintyValue}%` }} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="risk-brief-confidence risk-brief-confidence--unavailable">
+                      <span>Assessment certainty</span>
+                      <strong>Not calibrated</strong>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="risk-brief-toggle"
+                    aria-expanded={reportExpanded}
+                    aria-label={reportExpanded ? "Collapse analysis report" : "Expand analysis report"}
+                    onClick={() => setReportExpanded((expanded) => !expanded)}
+                  >
+                    <span>{reportExpanded ? "Collapse" : "Expand"}</span>
+                    <ChevronDown
+                      size={16}
+                      className={reportExpanded ? "risk-brief-toggle__icon is-open" : "risk-brief-toggle__icon"}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
+              </header>
 
-              {analysis ? (
+              <div
+                className={`risk-output-card overflow-hidden rounded-xl transition-colors duration-300 ${
+                  reportExpanded ? "border border-white/60 bg-slate-100" : "border border-transparent bg-transparent"
+                }`}
+              >
+                <AnimatePresence initial={false}>
+                  {reportExpanded && (
+                    <motion.div
+                      id="analysis-brief-content"
+                      key="analysis-brief-content"
+                      className="risk-brief-content"
+                      initial={{ height: 0, opacity: 0, y: -8 }}
+                      animate={{ height: "auto", opacity: 1, y: 0 }}
+                      exit={{ height: 0, opacity: 0, y: -8 }}
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.36,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                    >
+                {analysis ? (
                 <>
+                  <p role="status" className="risk-report-source-status">
+                    {analysis.source === "Heuristic fallback"
+                      ? "Heuristic-only result — the live model did not complete."
+                      : analysis.source === "Pre-cached sample analysis"
+                        ? "Illustrative sample result — not a live fact-check."
+                        : analysis.source === "Claim cache"
+                          ? "Reused a cached claim assessment."
+                          : "Model assessment; it does not prove a claim is accurate."}
+                    {" "}Independent sources: Google Fact Check {lookupStatus(factCheckStage)}; trusted-site search {lookupStatus(evidenceStage)}.
+                  </p>
                   <div className="risk-report-overview">
                     <p className="risk-report-summary text-sm font-bold leading-6 text-white">{analysis.summary}</p>
                   </div>
@@ -647,7 +814,6 @@ function Dashboard({ user }) {
                             index={1}
                             incrementY={14}
                             incrementZ={10}
-                            className={`risk-stack-item ${activeReportCard === 0 ? "is-current" : "is-previous"}`}
                           >
                             <section className="risk-report-chapter risk-stack-card">
                               <div className="risk-report-chapter__heading">
@@ -690,7 +856,6 @@ function Dashboard({ user }) {
                             index={2}
                             incrementY={14}
                             incrementZ={10}
-                            className={`risk-stack-item ${activeReportCard === 1 ? "is-current" : ""}`}
                           >
                             <section className="risk-report-chapter risk-stack-card">
                               <div className="risk-report-chapter__heading risk-report-chapter__heading--uncertainty">
@@ -698,16 +863,6 @@ function Dashboard({ user }) {
                                 <div>
                                   <h3>Uncertainty notes</h3>
                                   <p>What this assessment cannot establish</p>
-                                </div>
-                                <div
-                                  className="risk-report-score risk-report-score--compact"
-                                  aria-label={certaintyAvailable ? `Assessment certainty: ${analysis.certainty}%` : "No calibrated confidence score"}
-                                >
-                                  <span className="text-xl font-semibold tracking-tight text-white">
-                                    {certaintyAvailable ? analysis.certainty : "N/A"}
-                                    {certaintyAvailable && <span className="text-xs text-white">%</span>}
-                                  </span>
-                                  <span className="text-[9px] font-bold text-white">certainty</span>
                                 </div>
                               </div>
                               <ul className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
@@ -755,38 +910,11 @@ function Dashboard({ user }) {
                   <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">Paste a submission or choose a sample to inspect claims and context cues.</p>
                 </div>
               )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             </div>
-
-            {record?.pipeline?.length > 0 && (
-              <details className="silver-glow-card group overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
-                <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-800/10">
-                  <span className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-                    <FileSearch2 size={15} className="text-sky-300" aria-hidden="true" />
-                    Analysis pipeline
-                    <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[9px] font-medium text-slate-400">{record.pipeline.length} stages</span>
-                  </span>
-                  <span className="mono text-[10px] text-slate-400">
-                    {record.metrics?.latency_ms ?? 0} ms · {(record.metrics?.input_tokens ?? 0) + (record.metrics?.output_tokens ?? 0)} tokens
-                    {record.metrics?.estimated_cost_usd != null ? ` · $${record.metrics.estimated_cost_usd}` : ""}
-                  </span>
-                </summary>
-                <ol className="space-y-2 border-t border-slate-800 px-5 py-4">
-                  {record.pipeline.map((step, index) => (
-                    <li key={`${step.stage}-${index}`} className="flex gap-3">
-                      <span className={`mono mt-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border text-[9px] ${step.status === "completed" || step.status === "cached" || step.status === "hit" ? "border-sky-400/30 bg-sky-400/10 text-sky-200" : "border-slate-700 bg-slate-800 text-slate-400"}`}>{index + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                          <span className="text-[11px] font-semibold text-slate-200">{step.stage}</span>
-                          <span className="mono text-[9px] text-slate-500">{step.status} · {step.duration_ms} ms</span>
-                        </div>
-                        <p className="mt-0.5 text-[10px] leading-4 text-slate-500">{step.detail}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            )}
 
             <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 sm:px-6">

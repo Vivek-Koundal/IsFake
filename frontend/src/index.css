@@ -113,27 +113,162 @@ a { cursor: pointer; }
   50% { opacity: 0.45; transform: scale(0.82); }
 }
 
-.risk-report-overview {
-  padding: 0.8rem 1.5rem;
-  border-bottom: 1px solid rgba(64, 64, 64, 0.16);
+.risk-brief-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.75rem;
+  background: linear-gradient(125deg, rgba(23, 23, 23, 0.88), rgba(38, 38, 38, 0.7));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
-.risk-report-score {
+.risk-brief-header__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.risk-brief-header__copy h2 {
+  color: #f5f5f5;
+}
+
+.risk-brief-header__copy > p {
+  color: #d4d4d4;
+}
+
+.risk-brief-header .risk-loading-status {
+  color: #e5e5e5;
+}
+
+.risk-brief-header .risk-loading-status__detail {
+  color: #a3a3a3;
+}
+
+.risk-brief-header__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.65rem;
+}
+
+.risk-brief-category {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border-width: 1px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.risk-brief-confidence {
+  display: flex;
+  width: 10.5rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: #d4d4d4;
+  font-size: 0.62rem;
+}
+
+.risk-brief-confidence__label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.risk-brief-confidence__label strong {
+  color: #f5f5f5;
+  font: 500 0.85rem/1 "DM Mono", monospace;
   white-space: nowrap;
 }
 
-.risk-report-score--compact {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0;
-  margin-left: auto;
+.risk-brief-confidence__label small {
+  color: #a3a3a3;
+  font-size: 0.58rem;
 }
 
-.risk-report-score--compact > span:first-child {
-  line-height: 1.1;
+.risk-brief-confidence__track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(245, 245, 245, 0.2);
+}
+
+.risk-brief-confidence__track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #737373, #f5f5f5);
+  box-shadow: 0 0 10px rgba(245, 245, 245, 0.4);
+  transition: width 400ms ease;
+}
+
+.risk-brief-confidence--unavailable {
+  justify-content: center;
+  min-height: 2rem;
+  color: #a3a3a3;
+}
+
+.risk-brief-confidence--unavailable strong {
+  color: #f5f5f5;
+}
+
+.risk-brief-toggle {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0.7rem;
+  padding: 0 0.75rem;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f5f5f5;
+  font-size: 0.7rem;
+  font-weight: 600;
+  transition: border-color 180ms ease, background-color 180ms ease;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.risk-brief-toggle:hover {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.risk-brief-toggle__icon {
+  transition: transform 240ms ease;
+}
+
+.risk-brief-toggle__icon.is-open {
+  transform: rotate(180deg);
+}
+
+.risk-brief-content {
+  overflow: hidden;
+}
+
+.risk-report-source-status {
+  margin: 0;
+  padding: 0.85rem 1.5rem 0;
+  color: #525252;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.risk-report-overview {
+  padding: 0.8rem 1.5rem;
+  border-bottom: 1px solid rgba(64, 64, 64, 0.16);
 }
 
 .risk-report-summary {
@@ -228,17 +363,6 @@ a { cursor: pointer; }
 
 .risk-stack-card {
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07), inset 0 1px rgba(255, 255, 255, 0.85);
-  transition: filter 180ms ease, opacity 180ms ease;
-}
-
-.risk-stack-item.is-previous .risk-stack-card {
-  filter: blur(2px);
-  opacity: 0.72;
-}
-
-.risk-stack-item.is-current .risk-stack-card {
-  filter: none;
-  opacity: 1;
 }
 
 .risk-report-card-stack > :first-child .risk-stack-card {
@@ -313,14 +437,232 @@ a { cursor: pointer; }
   background: rgba(229, 229, 229, 0.72);
 }
 
+.analysis-pipeline {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1rem;
+  padding: 1rem;
+  background: linear-gradient(145deg, rgba(38, 38, 38, 0.72), rgba(17, 17, 17, 0.55));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24), inset 0 1px rgba(255, 255, 255, 0.08);
+  color: #f5f5f5;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.analysis-pipeline__header,
+.analysis-pipeline__heading,
+.analysis-pipeline__step-heading {
+  display: flex;
+  align-items: center;
+}
+
+.analysis-pipeline__header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.analysis-pipeline__heading {
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.analysis-pipeline__icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(245, 245, 245, 0.16);
+  border-radius: 0.65rem;
+  background: rgba(245, 245, 245, 0.08);
+  color: #e5e5e5;
+}
+
+.analysis-pipeline__heading h2 {
+  margin: 0;
+  color: #f5f5f5;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.analysis-pipeline__heading p {
+  margin: 0.15rem 0 0;
+  color: #a3a3a3;
+  font-size: 0.62rem;
+}
+
+.analysis-pipeline__metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #d4d4d4;
+  font: 0.62rem/1.4 "DM Mono", monospace;
+}
+
+.analysis-pipeline__note {
+  margin: 0.8rem 0 0;
+  color: #a3a3a3;
+  font-size: 0.62rem;
+  line-height: 1.45;
+}
+
+.analysis-pipeline__steps {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis-pipeline__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  padding: 0.5rem;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.analysis-pipeline__step.is-current {
+  border-color: rgba(245, 245, 245, 0.18);
+  background: rgba(245, 245, 245, 0.07);
+}
+
+.analysis-pipeline__number {
+  display: grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(245, 245, 245, 0.2);
+  border-radius: 50%;
+  color: #a3a3a3;
+  font: 0.58rem/1 "DM Mono", monospace;
+}
+
+.analysis-pipeline__step.is-complete .analysis-pipeline__number {
+  border-color: rgba(245, 245, 245, 0.4);
+  background: rgba(245, 245, 245, 0.12);
+  color: #f5f5f5;
+}
+
+.analysis-pipeline__step.is-current .analysis-pipeline__number {
+  border-color: rgba(245, 245, 245, 0.55);
+  color: #f5f5f5;
+}
+
+.analysis-pipeline__step-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.analysis-pipeline__step-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.6rem;
+  color: #e5e5e5;
+  font-size: 0.67rem;
+  font-weight: 600;
+}
+
+.analysis-pipeline__status {
+  color: #a3a3a3;
+  font: 0.55rem/1.4 "DM Mono", monospace;
+  text-transform: uppercase;
+}
+
+.analysis-pipeline__step.is-current .analysis-pipeline__status,
+.analysis-pipeline__step.is-complete .analysis-pipeline__status {
+  color: #f5f5f5;
+}
+
+.analysis-pipeline__step-copy p {
+  margin: 0.15rem 0 0;
+  color: #a3a3a3;
+  font-size: 0.59rem;
+  line-height: 1.4;
+}
+
+.loading-state {
+  display: inline-flex;
+  width: fit-content;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  color: #d4d4d4;
+}
+
+.loading-state__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 4px);
+  gap: 1.5px;
+}
+
+.loading-state__pixel {
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: #f5f5f5;
+}
+
+.loading-state__pixel--round {
+  border-radius: 50%;
+}
+
+.loading-state__label {
+  background-image: linear-gradient(90deg, #737373 35%, #f5f5f5 50%, #737373 65%);
+  background-clip: text;
+  background-size: 200% 100%;
+  color: transparent;
+  font-size: 0.65rem;
+  font-weight: 600;
+  animation: shimmer-text 1.4s linear infinite;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.loading-state__elapsed {
+  color: #a3a3a3;
+  font: 0.58rem/1 "DM Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pixel-on {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 1; }
+}
+
+@keyframes shimmer-text {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
   .silver-glow-card::after { animation: none !important; opacity: 0.32; }
+  .loading-state__pixel { animation: none !important; opacity: 0.35 !important; }
+  .loading-state__label { animation: none !important; background-position: 50% 0; }
 }
 
 @media (max-width: 767px) {
   .risk-report-overview {
     padding: 0.8rem 1rem;
+  }
+
+  .risk-brief-header {
+    flex-direction: column;
+    padding: 1rem;
+  }
+
+  .risk-brief-header__actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .risk-brief-confidence {
+    flex: 1;
   }
 
   .risk-report-guide {
