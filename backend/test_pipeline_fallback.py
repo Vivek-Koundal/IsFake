@@ -58,6 +58,10 @@ class HeuristicFallbackTests(unittest.TestCase):
             ],
         )
         self.assertIn("could not evaluate the retrieved evidence", result["analysis"]["summary"])
+        self.assertEqual(
+            sum("JSONDecodeError" in note for note in result["analysis"]["uncertainty_notes"]),
+            1,
+        )
 
 
 if __name__ == "__main__":

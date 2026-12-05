@@ -318,7 +318,7 @@ def _judge_claim(
         logger.warning("Claim judge used fallback: %s", metrics["model_error"])
         return _heuristic_decision(
             claim,
-            f"{metrics['model_error']} Independent verification is still needed.",
+            "Independent verification is still needed because the live model assessment failed.",
         ), "Heuristic claim assessment used.", False
 
 
