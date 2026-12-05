@@ -154,6 +154,7 @@ function Dashboard({ user }) {
   const [selectedQuote, setSelectedQuote] = useState("");
   const [loading, setLoading] = useState(false);
   const [reportProgress, setReportProgress] = useState(0);
+  const [activeReportCard, setActiveReportCard] = useState(0);
   const [error, setError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState([]);
@@ -178,7 +179,21 @@ function Dashboard({ user }) {
     const element = event.currentTarget;
     const maxScroll = element.scrollHeight - element.clientHeight;
     setReportProgress(maxScroll > 0 ? Math.round((element.scrollTop / maxScroll) * 100) : 0);
+
+    const scrollTop = element.getBoundingClientRect().top;
+    let activeCard = 0;
+    element.querySelectorAll(".risk-stack-item").forEach((card, index) => {
+      if (card.getBoundingClientRect().top <= scrollTop + (index + 1) * 14 + 1) {
+        activeCard = index;
+      }
+    });
+    setActiveReportCard(activeCard);
   }
+
+  useEffect(() => {
+    setReportProgress(0);
+    setActiveReportCard(0);
+  }, [record?.id]);
 
   useEffect(() => {
     fetch("/api/health")
@@ -594,15 +609,6 @@ function Dashboard({ user }) {
               {analysis ? (
                 <>
                   <div className="risk-report-overview">
-                    <div className="risk-report-score">
-                      <span className="text-4xl font-semibold tracking-tight text-white">
-                        {certaintyAvailable ? analysis.certainty : "N/A"}
-                        {certaintyAvailable && <span className="text-xl text-white">%</span>}
-                      </span>
-                      <span className="pb-1.5 text-xs font-bold text-white">
-                        {certaintyAvailable ? "assessment certainty" : "no calibrated confidence score"}
-                      </span>
-                    </div>
                     <p className="risk-report-summary text-sm font-bold leading-6 text-white">{analysis.summary}</p>
                   </div>
 
@@ -627,69 +633,90 @@ function Dashboard({ user }) {
                     </div>
                   </div>
 
-                  <div
-                    key={record?.id || "current-analysis"}
-                    className="risk-report-scroll"
-                    role="region"
-                    aria-label="Analysis report details"
-                    tabIndex={0}
-                    onScroll={updateReportProgress}
-                  >
-                    <div className="risk-report-grid">
-                      <ContainerScroll className="risk-report-card-stack space-y-4 py-1">
-                        <CardSticky index={1} incrementY={14} incrementZ={10}>
-                          <section className="risk-report-chapter risk-stack-card">
-                            <div className="risk-report-chapter__heading">
-                              <span className="risk-report-chapter__number">01</span>
-                              <div>
-                                <h3>Independent evidence</h3>
-                                <p>{evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} · references to review, not proof</p>
+                  <div className="risk-report-grid">
+                      <div
+                        key={record?.id || "current-analysis"}
+                        className="risk-report-scroll"
+                        role="region"
+                        aria-label="Analysis report details"
+                        tabIndex={0}
+                        onScroll={updateReportProgress}
+                      >
+                        <ContainerScroll className="risk-report-card-stack space-y-4 py-1">
+                          <CardSticky
+                            index={1}
+                            incrementY={14}
+                            incrementZ={10}
+                            className={`risk-stack-item ${activeReportCard === 0 ? "is-current" : "is-previous"}`}
+                          >
+                            <section className="risk-report-chapter risk-stack-card">
+                              <div className="risk-report-chapter__heading">
+                                <span className="risk-report-chapter__number">01</span>
+                                <div>
+                                  <h3>Independent evidence</h3>
+                                  <p>{evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} · references to review, not proof</p>
+                                </div>
                               </div>
-                            </div>
-                            {evidenceSources.length ? (
-                              <div className="mt-4 space-y-2">
-                                {evidenceSources.slice(0, 3).map((source) => (
-                                  <a
-                                    key={source.url}
-                                    href={source.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="risk-evidence-link"
-                                  >
-                                    <span className="block text-[10px] font-bold text-white">
-                                      {source.publisher} · {source.source_type || "Source"}
-                                    </span>
-                                    {source.snippet && (
-                                      <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
-                                        {source.snippet}
+                              {evidenceSources.length ? (
+                                <div className="mt-4 space-y-2">
+                                  {evidenceSources.slice(0, 3).map((source) => (
+                                    <a
+                                      key={source.url}
+                                      href={source.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="risk-evidence-link"
+                                    >
+                                      <span className="block text-[10px] font-bold text-white">
+                                        {source.publisher} · {source.source_type || "Source"}
                                       </span>
-                                    )}
-                                  </a>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="mt-4 text-xs leading-5 text-slate-600">
-                                No external sources were retrieved. No results does not establish whether the claim is accurate.
-                              </p>
-                            )}
-                          </section>
-                        </CardSticky>
+                                      {source.snippet && (
+                                        <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
+                                          {source.snippet}
+                                        </span>
+                                      )}
+                                    </a>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="mt-4 text-xs leading-5 text-slate-600">
+                                  No external sources were retrieved. No results does not establish whether the claim is accurate.
+                                </p>
+                              )}
+                            </section>
+                          </CardSticky>
 
-                        <CardSticky index={2} incrementY={14} incrementZ={10}>
-                          <section className="risk-report-chapter risk-stack-card">
-                            <div className="risk-report-chapter__heading">
-                              <span className="risk-report-chapter__number">02</span>
-                              <div>
-                                <h3>Uncertainty notes</h3>
-                                <p>What this assessment cannot establish</p>
+                          <CardSticky
+                            index={2}
+                            incrementY={14}
+                            incrementZ={10}
+                            className={`risk-stack-item ${activeReportCard === 1 ? "is-current" : ""}`}
+                          >
+                            <section className="risk-report-chapter risk-stack-card">
+                              <div className="risk-report-chapter__heading risk-report-chapter__heading--uncertainty">
+                                <span className="risk-report-chapter__number">02</span>
+                                <div>
+                                  <h3>Uncertainty notes</h3>
+                                  <p>What this assessment cannot establish</p>
+                                </div>
+                                <div
+                                  className="risk-report-score risk-report-score--compact"
+                                  aria-label={certaintyAvailable ? `Assessment certainty: ${analysis.certainty}%` : "No calibrated confidence score"}
+                                >
+                                  <span className="text-xl font-semibold tracking-tight text-white">
+                                    {certaintyAvailable ? analysis.certainty : "N/A"}
+                                    {certaintyAvailable && <span className="text-xs text-white">%</span>}
+                                  </span>
+                                  <span className="text-[9px] font-bold text-white">certainty</span>
+                                </div>
                               </div>
-                            </div>
-                            <ul className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
-                              {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
-                            </ul>
-                          </section>
-                        </CardSticky>
-                      </ContainerScroll>
+                              <ul className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
+                                {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
+                              </ul>
+                            </section>
+                          </CardSticky>
+                        </ContainerScroll>
+                      </div>
 
                       <section className="risk-report-chapter risk-report-signals">
                         <div className="risk-report-chapter__heading">
@@ -719,7 +746,6 @@ function Dashboard({ user }) {
                           })}
                         </div>
                       </section>
-                    </div>
                   </div>
                 </>
               ) : (
