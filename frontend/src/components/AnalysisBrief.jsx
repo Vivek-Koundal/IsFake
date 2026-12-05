@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { MessageSquareText } from "lucide-react";
+import { ArrowUpRight, MessageSquareText } from "lucide-react";
 import { CardSticky, ContainerScroll } from "./ui/cards-stack.jsx";
 
 export default function AnalysisBrief({
@@ -18,6 +18,17 @@ export default function AnalysisBrief({
   sectionRef,
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const uncertaintyNotes = Array.isArray(analysis?.uncertainty_notes)
+    ? analysis.uncertainty_notes
+    : [];
+  const reportCards = [
+    ...(evidenceSources.length
+      ? evidenceSources.map((source) => ({ type: "evidence", key: `evidence-${source.url}`, source }))
+      : [{ type: "empty-evidence", key: "empty-evidence" }]),
+    ...(uncertaintyNotes.length
+      ? uncertaintyNotes.map((note, index) => ({ type: "uncertainty", key: `uncertainty-${index}`, note }))
+      : [{ type: "empty-uncertainty", key: "empty-uncertainty" }]),
+  ];
 
   return (
     <motion.section
@@ -124,58 +135,57 @@ export default function AnalysisBrief({
                   onScroll={onScroll}
                 >
                   <ContainerScroll className="risk-report-card-stack space-y-4 py-1">
-                    <CardSticky index={1} incrementY={14} incrementZ={10}>
-                      <section className="risk-report-chapter risk-stack-card">
-                        <div className="risk-report-chapter__heading">
-                          <span className="risk-report-chapter__number">01</span>
-                          <div>
-                            <h3>Independent evidence</h3>
-                            <p>{evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} · references to review, not proof</p>
-                          </div>
-                        </div>
-                        {evidenceSources.length ? (
-                          <div className="mt-4 space-y-2">
-                            {evidenceSources.slice(0, 3).map((source) => (
+                    {reportCards.map((card, index) => {
+                      const hasEvidence = card.type === "evidence";
+                      const hasUncertainty = card.type === "uncertainty";
+
+                      return (
+                        <CardSticky key={card.key} index={index + 1} incrementY={14} incrementZ={10}>
+                          <section className="risk-report-chapter risk-stack-card">
+                            <div className="risk-report-chapter__heading">
+                              <span className="risk-report-chapter__number">{String(index + 1).padStart(2, "0")}</span>
+                              <div>
+                                <h3>{hasEvidence ? "Independent evidence" : hasUncertainty ? "Uncertainty note" : card.type === "empty-evidence" ? "Independent evidence" : "Uncertainty notes"}</h3>
+                                <p>
+                                  {hasEvidence
+                                    ? `${card.source.publisher} · ${card.source.source_type || "Source"} · reference to review, not proof`
+                                    : hasUncertainty
+                                      ? "What this assessment cannot establish"
+                                      : card.type === "empty-evidence"
+                                        ? "No external references retrieved"
+                                        : "No uncertainty notes provided"}
+                                </p>
+                              </div>
+                            </div>
+                            {hasEvidence ? (
                               <a
-                                key={source.url}
-                                href={source.url}
+                                href={card.source.url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="risk-evidence-link"
+                                className="risk-evidence-link mt-4"
                               >
-                                <span className="block text-[10px] font-bold text-white">
-                                  {source.publisher} · {source.source_type || "Source"}
-                                </span>
-                                {source.snippet && (
-                                  <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
-                                    {source.snippet}
+                                {card.source.snippet && (
+                                  <span className="block line-clamp-2 text-[10px] leading-4 text-white">
+                                    {card.source.snippet}
                                   </span>
                                 )}
+                                <span className="mt-2 block text-[10px] font-bold text-white">
+                                  Open source <ArrowUpRight size={11} className="ml-1 inline" aria-hidden="true" />
+                                </span>
                               </a>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-4 text-xs leading-5 text-slate-600">
-                            No external sources were retrieved. No results does not establish whether the claim is accurate.
-                          </p>
-                        )}
-                      </section>
-                    </CardSticky>
-
-                    <CardSticky index={2} incrementY={14} incrementZ={10}>
-                      <section className="risk-report-chapter risk-stack-card">
-                        <div className="risk-report-chapter__heading">
-                          <span className="risk-report-chapter__number">02</span>
-                          <div>
-                            <h3>Uncertainty notes</h3>
-                            <p>What this assessment cannot establish</p>
-                          </div>
-                        </div>
-                        <ul className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
-                          {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
-                        </ul>
-                      </section>
-                    </CardSticky>
+                            ) : hasUncertainty ? (
+                              <p className="mt-4 text-xs font-semibold leading-5 text-slate-700">{card.note}</p>
+                            ) : (
+                              <p className="mt-4 text-xs leading-5 text-slate-600">
+                                {card.type === "empty-evidence"
+                                  ? "No external sources were retrieved. No results does not establish whether the claim is accurate."
+                                  : "No uncertainty notes were reported for this assessment."}
+                              </p>
+                            )}
+                          </section>
+                        </CardSticky>
+                      );
+                    })}
                   </ContainerScroll>
                 </div>
 
