@@ -1,6 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, MessageSquareText } from "lucide-react";
-import { CardSticky, ContainerScroll } from "./ui/cards-stack.jsx";
 
 export default function AnalysisBrief({
   analysis,
@@ -22,17 +22,47 @@ export default function AnalysisBrief({
     ? analysis.uncertainty_notes
     : [];
   const reportCards = [
-    ...(evidenceSources.length
-      ? evidenceSources.map((source) => ({ type: "evidence", key: `evidence-${source.url}`, source }))
-      : [{ type: "empty-evidence", key: "empty-evidence" }]),
-    ...(uncertaintyNotes.length
-      ? uncertaintyNotes.map((note, index) => ({ type: "uncertainty", key: `uncertainty-${index}`, note }))
-      : [{ type: "empty-uncertainty", key: "empty-uncertainty" }]),
+    ...evidenceSources.map((sourceGroup) => ({
+      type: "evidence",
+      key: `evidence-${sourceGroup.key}`,
+      sourceGroup,
+    })),
+    {
+      type: "uncertainty",
+      key: "uncertainty",
+      notes: uncertaintyNotes,
+    },
   ];
+  const cardStackRef = useRef(null);
+  const [activeCardIndex, setActiveCardIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveCardIndex(0);
+  }, [recordId]);
+
+  function handleReportScroll(event) {
+    onScroll(event);
+
+    const scrollContainer = event.currentTarget;
+    const stack = cardStackRef.current;
+    if (!stack) return;
+
+    const scrollTop = scrollContainer.scrollTop;
+    const stackTop = stack.getBoundingClientRect().top
+      - scrollContainer.getBoundingClientRect().top
+      + scrollTop;
+    const activeIndex = Array.from(stack.children).reduce((currentIndex, card, index) => {
+      const cardTop = stackTop + card.offsetTop;
+      return cardTop <= scrollTop + 48 ? index : currentIndex;
+    }, 0);
+
+    setActiveCardIndex((currentIndex) => currentIndex === activeIndex ? currentIndex : activeIndex);
+  }
 
   return (
     <motion.section
       ref={sectionRef}
+      id="analysis-brief"
       className="analysis-brief-section min-w-0"
       aria-label="Analysis brief"
       initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
@@ -132,66 +162,85 @@ export default function AnalysisBrief({
                   role="region"
                   aria-label="Analysis report details"
                   tabIndex={0}
-                  onScroll={onScroll}
+                  onScroll={handleReportScroll}
                 >
-                  <ContainerScroll className="risk-report-card-stack space-y-4 py-1">
+                  <div className="mb-4">
+                    <h3 className="text-sm font-bold text-neutral-800">Independent evidence</h3>
+                    <p className="mt-1 text-xs text-neutral-600">
+                      {evidenceSources.length
+                        ? `${evidenceSources.length} trusted-source blocks · ${evidenceSources.reduce((count, group) => count + group.sources.length, 0)} source results`
+                        : "No external references retrieved. No results does not establish whether the claim is accurate."}
+                    </p>
+                  </div>
+                  <div className="risk-report-roller" aria-hidden="true" />
+                  <div ref={cardStackRef} className="relative risk-report-card-stack space-y-4 py-1">
                     {reportCards.map((card, index) => {
                       const hasEvidence = card.type === "evidence";
-                      const hasUncertainty = card.type === "uncertainty";
+                      const hiddenBehind = index < activeCardIndex;
+                      const isPrevious = index === activeCardIndex - 1;
 
                       return (
-                        <CardSticky key={card.key} index={index + 1} incrementY={14} incrementZ={10}>
-                          <section className="risk-report-chapter risk-stack-card">
-                            <div className="risk-report-chapter__heading">
-                              <span className="risk-report-chapter__number">{String(index + 1).padStart(2, "0")}</span>
-                              <div>
-                                <h3>{hasEvidence ? "Independent evidence" : hasUncertainty ? "Uncertainty note" : card.type === "empty-evidence" ? "Independent evidence" : "Uncertainty notes"}</h3>
-                                <p>
-                                  {hasEvidence
-                                    ? `${card.source.publisher} · ${card.source.source_type || "Source"} · reference to review, not proof`
-                                    : hasUncertainty
-                                      ? "What this assessment cannot establish"
-                                      : card.type === "empty-evidence"
-                                        ? "No external references retrieved"
-                                        : "No uncertainty notes provided"}
-                                </p>
-                              </div>
-                            </div>
-                            {hasEvidence ? (
-                              <a
-                                href={card.source.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="risk-evidence-link mt-4"
-                              >
-                                {card.source.snippet && (
-                                  <span className="block line-clamp-2 text-[10px] leading-4 text-white">
-                                    {card.source.snippet}
-                                  </span>
-                                )}
-                                <span className="mt-2 block text-[10px] font-bold text-white">
-                                  Open source <ArrowUpRight size={11} className="ml-1 inline" aria-hidden="true" />
-                                </span>
-                              </a>
-                            ) : hasUncertainty ? (
-                              <p className="mt-4 text-xs font-semibold leading-5 text-slate-700">{card.note}</p>
-                            ) : (
-                              <p className="mt-4 text-xs leading-5 text-slate-600">
-                                {card.type === "empty-evidence"
-                                  ? "No external sources were retrieved. No results does not establish whether the claim is accurate."
-                                  : "No uncertainty notes were reported for this assessment."}
+                        <section
+                          key={card.key}
+                          aria-hidden={hiddenBehind}
+                          inert={hiddenBehind ? true : undefined}
+                          className={`risk-report-chapter risk-stack-card${hiddenBehind ? " is-behind" : ""}${isPrevious ? " is-previous" : ""}`}
+                        >
+                          <div className="risk-report-chapter__heading">
+                            <span className="risk-report-chapter__number">{String(index + 1).padStart(2, "0")}</span>
+                            <div>
+                              <h3>{hasEvidence ? card.sourceGroup.publisher : "Uncertainty notes"}</h3>
+                              <p>
+                                {hasEvidence
+                                  ? `${card.sourceGroup.sources.length} source result${card.sourceGroup.sources.length === 1 ? "" : "s"} · reference to review, not proof`
+                                  : "What this assessment cannot establish"}
                               </p>
+                            </div>
+                          </div>
+                          <div className={`risk-stack-card__body${isPrevious ? " is-obscured" : ""}`}>
+                            {hasEvidence ? (
+                              <div className="mt-4 space-y-4">
+                                {card.sourceGroup.sources.map((source, sourceIndex) => (
+                                  <article
+                                    key={source.url}
+                                    className={sourceIndex ? "border-t border-neutral-300 pt-4" : ""}
+                                  >
+                                    {source.source_type && (
+                                      <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-600">{source.source_type}</p>
+                                    )}
+                                    {source.snippet && (
+                                      <p className="mt-2 text-xs leading-5 text-slate-700">{source.snippet}</p>
+                                    )}
+                                    <a
+                                      href={source.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="risk-evidence-link mt-3"
+                                    >
+                                      <span className="block text-[10px] font-bold text-white">
+                                        Open source <ArrowUpRight size={11} className="ml-1 inline" aria-hidden="true" />
+                                      </span>
+                                    </a>
+                                  </article>
+                                ))}
+                              </div>
+                            ) : card.notes.length ? (
+                              <div className="mt-4 space-y-2 text-xs font-semibold leading-5 text-slate-700">
+                                {card.notes.map((note, noteIndex) => <p key={noteIndex}>{note}</p>)}
+                              </div>
+                            ) : (
+                              <p className="mt-4 text-xs leading-5 text-slate-600">No uncertainty notes were reported for this assessment.</p>
                             )}
-                          </section>
-                        </CardSticky>
+                          </div>
+                        </section>
                       );
                     })}
-                  </ContainerScroll>
+                  </div>
                 </div>
 
                 <section className="risk-report-chapter risk-report-signals">
                   <div className="risk-report-chapter__heading">
-                    <span className="risk-report-chapter__number">03</span>
+                    <span className="risk-report-chapter__number">{String(reportCards.length + 1).padStart(2, "0")}</span>
                     <div>
                       <h3>Signal profile</h3>
                       <p>Text patterns, not a measure of truth</p>

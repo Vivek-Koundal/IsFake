@@ -25,6 +25,7 @@ import {
 import Login from "./Login.jsx";
 import LoadingState from "./components/ui/loading-state.jsx";
 import AnalysisBrief from "./components/AnalysisBrief.jsx";
+import IsFakeFooter from "./components/ui/isfake-footer.tsx";
 import { auth, firebaseConfigured } from "./firebase";
 
 const AsteroidBeltPlanet = lazy(() => import("./components/ui/asteroid-belt-planet"));
@@ -127,7 +128,7 @@ function AnalysisPipelinePanel({ loading, record }) {
   const totalTokens = (record?.metrics?.input_tokens || 0) + (record?.metrics?.output_tokens || 0);
 
   return (
-    <section className="analysis-pipeline silver-glow-card" aria-label="Analysis pipeline">
+    <section id="analysis-pipeline" className="analysis-pipeline silver-glow-card" aria-label="Analysis pipeline">
       <header className="analysis-pipeline__header">
         <div className="analysis-pipeline__heading">
           <span className="analysis-pipeline__icon"><FileSearch2 size={16} aria-hidden="true" /></span>
@@ -326,18 +327,69 @@ function Dashboard({ user }) {
   }, [record?.id]);
 
   useEffect(() => {
+    let animationFrame = 0;
+    let removeScrollInterrupts = () => {};
+
     if (loading) {
       if (!wasLoadingRef.current) analysisRecordBeforeLoadRef.current = record;
     } else if (wasLoadingRef.current && record && record !== analysisRecordBeforeLoadRef.current) {
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      requestAnimationFrame(() => {
-        analysisBriefRef.current?.scrollIntoView({
-          behavior: reduceMotion ? "instant" : "smooth",
-          block: "start",
-        });
-      });
+      const brief = analysisBriefRef.current;
+      if (brief && reduceMotion) {
+        brief.scrollIntoView({ behavior: "instant", block: "start" });
+      } else if (brief) {
+        const startY = window.scrollY;
+        const scrollMargin = Number.parseFloat(window.getComputedStyle(brief).scrollMarginTop) || 0;
+        const maxScrollY = document.documentElement.scrollHeight - window.innerHeight;
+        const targetY = Math.max(
+          0,
+          Math.min(maxScrollY, startY + brief.getBoundingClientRect().top - scrollMargin),
+        );
+        const distance = targetY - startY;
+        const duration = 1600;
+        let startTime;
+
+        const cancelAutoScroll = () => {
+          if (animationFrame) {
+            cancelAnimationFrame(animationFrame);
+            animationFrame = 0;
+          }
+          removeScrollInterrupts();
+        };
+        const onUserInteraction = () => cancelAutoScroll();
+        window.addEventListener("wheel", onUserInteraction, { passive: true });
+        window.addEventListener("touchstart", onUserInteraction, { passive: true });
+        window.addEventListener("keydown", onUserInteraction);
+        removeScrollInterrupts = () => {
+          window.removeEventListener("wheel", onUserInteraction);
+          window.removeEventListener("touchstart", onUserInteraction);
+          window.removeEventListener("keydown", onUserInteraction);
+        };
+
+        const animateScroll = (timestamp) => {
+          if (startTime === undefined) startTime = timestamp;
+          const progress = Math.min((timestamp - startTime) / duration, 1);
+          const easedProgress = progress < 0.5
+            ? 4 * progress ** 3
+            : 1 - ((-2 * progress + 2) ** 3) / 2;
+          window.scrollTo({ top: startY + distance * easedProgress, behavior: "instant" });
+          if (progress < 1) {
+            animationFrame = requestAnimationFrame(animateScroll);
+          } else {
+            animationFrame = 0;
+            removeScrollInterrupts();
+          }
+        };
+
+        animationFrame = requestAnimationFrame(animateScroll);
+      }
     }
     wasLoadingRef.current = loading;
+
+    return () => {
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      removeScrollInterrupts();
+    };
   }, [loading, record]);
 
   useEffect(() => {
@@ -450,6 +502,8 @@ function Dashboard({ user }) {
       return;
     }
     if (sourceType !== "url") setArticle(trimmed);
+    setRecord(null);
+    setReportProgress(0);
     setLoading(true);
     setError("");
     setSelectedQuote("");
@@ -559,12 +613,23 @@ function Dashboard({ user }) {
     ? Math.max(0, Math.min(100, analysis.certainty))
     : null;
   const evidenceSources = Array.isArray(analysis?.claims)
-    ? [...new Map(
-      analysis.claims
-        .flatMap((claim) => Array.isArray(claim.sources) ? claim.sources : [])
-        .filter((source) => source && typeof source.url === "string" && source.url)
-        .map((source) => [source.url, source]),
-    ).values()]
+    ? Array.from(
+      Array.from(new Map(
+        analysis.claims
+          .flatMap((claim) => Array.isArray(claim.sources) ? claim.sources : [])
+          .filter((source) => source && typeof source.url === "string" && source.url)
+          .map((source) => [source.url, source]),
+      ).values()).reduce((groups, source) => {
+        const publisher = typeof source.publisher === "string" && source.publisher.trim()
+          ? source.publisher.trim()
+          : "Independent source";
+        const key = publisher.toLowerCase();
+        const group = groups.get(key) || { key, publisher, sources: [] };
+        group.sources.push(source);
+        groups.set(key, group);
+        return groups;
+      }, new Map()).values(),
+    )
     : [];
   const liveConnected = analysis?.source === "NVIDIA NIM";
   const serviceLabel = health?.status !== "ok"
@@ -699,7 +764,7 @@ function Dashboard({ user }) {
 
         <div className="dashboard-content-grid grid items-stretch gap-5 lg:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] lg:gap-6">
           <div className="min-w-0 space-y-5">
-          <section className="dashboard-source-material silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
+          <section id="source-material" className="dashboard-source-material silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800/[.06] text-slate-300"><Newspaper size={16} aria-hidden="true" /></span>
@@ -811,7 +876,7 @@ function Dashboard({ user }) {
           <section className="analysis-side-stack min-w-0" aria-live="polite">
             <AnalysisPipelinePanel loading={loading} record={record} />
 
-            <div className="analysis-claim-reader silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
+            <div id="claim-reader" className="analysis-claim-reader silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800/[.06] text-amber-300"><FileSearch2 size={16} aria-hidden="true" /></span>
@@ -911,10 +976,20 @@ function Dashboard({ user }) {
           onScroll={updateReportProgress}
           signals={SIGNALS}
         />
-        <footer className="mt-9 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-4 text-[10px] text-slate-600">
-          <span>IsFake · AI-assisted verification cues</span>
-          <span>{analysis?.source || "Analysis results require independent editorial judgment."}</span>
-        </footer>
+        <IsFakeFooter
+          height="clamp(280px, 42vw, 360px)"
+          headline="Look past the headline."
+          subline="Review the claim, evidence, and context before sharing."
+          contactLines={["Independent source review", "AI-assisted signals, human judgment"]}
+          copyright={["(c) 2026 IsFake", "Not a definitive fact-check"]}
+          className="mt-10 rounded-2xl border border-slate-700/80"
+          style={{
+            "--color-background": "#111827",
+            "--color-foreground": "#f5f5f5",
+            "--color-muted-foreground": "#94a3b8",
+            "--color-primary": "#f59e0b",
+          }}
+        />
       </main>
 
       {historyOpen && (
