@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
   AlertCircle,
@@ -13,7 +13,8 @@ import {
   Link2,
   LoaderCircle,
   LogOut,
-  MessageSquareText,
+  Mic,
+  MicOff,
   Newspaper,
   Search,
   ShieldAlert,
@@ -22,6 +23,9 @@ import {
   X,
 } from "lucide-react";
 import Login from "./Login.jsx";
+import LoadingState from "./components/ui/loading-state.jsx";
+import AnalysisBrief from "./components/AnalysisBrief.jsx";
+import IsFakeFooter from "./components/ui/isfake-footer.tsx";
 import { auth, firebaseConfigured } from "./firebase";
 
 const AsteroidBeltPlanet = lazy(() => import("./components/ui/asteroid-belt-planet"));
@@ -60,12 +64,145 @@ const SIGNALS = [
   ["context_completeness", "Context completeness", "Whether dates, scope, and surrounding context are present"],
 ];
 
+const LOADING_PIPELINE_STAGES = [
+  { stage: "Input Normalizer", detail: "Preparing and validating the submission." },
+  { stage: "Claim Extractor", detail: "Finding claims that can be checked." },
+  { stage: "Cache Lookup", detail: "Checking for previously analyzed claims." },
+  { stage: "Fact-Check Lookup", detail: "Searching independent fact-check references." },
+  { stage: "Evidence Retriever", detail: "Gathering supporting context and sources." },
+  { stage: "Judge", detail: "Assessing claims against the available evidence." },
+  { stage: "Verifier", detail: "Running an optional second-pass review." },
+  { stage: "Aggregator + Store", detail: "Assembling the report and saving the run." },
+];
+
 const CATEGORY_STYLE = {
   "Low Risk Indicators": "border-sky-400/30 bg-sky-400/[.06] text-sky-200",
   "Needs Context": "border-amber-400/30 bg-amber-400/[.06] text-amber-200",
   "High Misinformation Indicators": "border-orange-400/30 bg-orange-400/[.06] text-orange-200",
   "Satire / Opinion": "border-violet-400/30 bg-violet-400/[.06] text-violet-200",
 };
+
+function AnalysisPipelinePanel({ loading, record }) {
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [stageDurations, setStageDurations] = useState([]);
+
+  useEffect(() => {
+    if (!loading) {
+      setElapsedMs(0);
+      setStageDurations([]);
+      return undefined;
+    }
+
+    const startedAt = performance.now();
+    const durations = LOADING_PIPELINE_STAGES.map(({ stage }) =>
+      stage === "Claim Extractor"
+        ? 15_000 + Math.random() * 4_000
+        : 700 + Math.random() * 2_100,
+    );
+    setStageDurations(durations);
+    setElapsedMs(0);
+
+    const timer = setInterval(() => {
+      setElapsedMs(performance.now() - startedAt);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [loading]);
+
+  const activeStageIndex = useMemo(() => {
+    let remaining = elapsedMs;
+    for (let index = 0; index < stageDurations.length; index += 1) {
+      if (remaining < stageDurations[index] || index === stageDurations.length - 1) return index;
+      remaining -= stageDurations[index];
+    }
+    return 0;
+  }, [elapsedMs, stageDurations]);
+  const estimatedTimelineMs = stageDurations.reduce((total, duration) => total + duration, 0);
+  const estimatedTimelineFinished = stageDurations.length > 0 && elapsedMs >= estimatedTimelineMs;
+
+  const hasResults = Array.isArray(record?.pipeline) && record.pipeline.length > 0;
+  const stages = loading
+    ? LOADING_PIPELINE_STAGES
+    : hasResults
+      ? record.pipeline
+      : LOADING_PIPELINE_STAGES;
+  const totalTokens = (record?.metrics?.input_tokens || 0) + (record?.metrics?.output_tokens || 0);
+
+  return (
+    <section id="analysis-pipeline" className="analysis-pipeline silver-glow-card" aria-label="Analysis pipeline">
+      <header className="analysis-pipeline__header">
+        <div className="analysis-pipeline__heading">
+          <span className="analysis-pipeline__icon"><FileSearch2 size={16} aria-hidden="true" /></span>
+          <div>
+            <h2>Analysis pipeline</h2>
+            <p>
+              {loading
+                ? "Stage timings finalize when the report returns."
+                : hasResults
+                  ? `${stages.length} processing stages`
+                  : "The stages used to build each report"}
+            </p>
+          </div>
+        </div>
+        {loading ? (
+          <LoadingState
+            key={activeStageIndex}
+            label={estimatedTimelineFinished
+              ? "Waiting for analysis service"
+              : LOADING_PIPELINE_STAGES[activeStageIndex]?.stage || "Processing"}
+            variant={["Drive", "Dots", "Orbit"][activeStageIndex % 3]}
+          />
+        ) : hasResults ? (
+          <div className="analysis-pipeline__metrics">
+            <Clock3 size={13} aria-hidden="true" />
+            <span>
+              {Number.isFinite(record?.metrics?.latency_ms) ? `${record.metrics.latency_ms} ms` : "Timing unavailable"}
+              {totalTokens > 0 ? ` · ${totalTokens} tokens` : ""}
+              {record?.metrics?.estimated_cost_usd != null ? ` · $${record.metrics.estimated_cost_usd}` : ""}
+            </span>
+          </div>
+        ) : (
+          <span className="analysis-pipeline__ready">Ready</span>
+        )}
+      </header>
+      {loading && (
+        <p className="analysis-pipeline__note">
+          The active stage is an estimated visual timeline; completed rows below use server timings.
+        </p>
+      )}
+      <ol className="analysis-pipeline__steps">
+        {stages.map((step, index) => {
+          const isCurrent = loading && !estimatedTimelineFinished && index === activeStageIndex;
+          const isEstimatedComplete = loading && (estimatedTimelineFinished || index < activeStageIndex);
+          const actualComplete = !loading && hasResults;
+          const status = loading
+            ? estimatedTimelineFinished
+              ? "Estimate complete"
+              : isCurrent ? "Working" : isEstimatedComplete ? "Passed · estimate" : "Queued"
+            : hasResults
+              ? `${step.status} · ${Number.isFinite(step.duration_ms) ? `${step.duration_ms} ms` : "timing unavailable"}`
+              : "Ready";
+
+          return (
+            <li
+              key={`${step.stage}-${index}`}
+              title={step.detail}
+              className={`analysis-pipeline__step${isCurrent ? " is-current" : ""}${actualComplete || isEstimatedComplete ? " is-complete" : ""}`}
+            >
+              <span className="analysis-pipeline__number">{index + 1}</span>
+              <div className="analysis-pipeline__step-copy">
+                <div className="analysis-pipeline__step-heading">
+                  <span>{step.stage}</span>
+                  <span className="analysis-pipeline__status">{status}</span>
+                </div>
+                <p className="sr-only">{step.detail || "No stage details provided."}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 function formatTime(value) {
   if (!value) return "";
@@ -147,11 +284,15 @@ function Dashboard({ user }) {
   const [inputMode, setInputMode] = useState("text");
   const [article, setArticle] = useState("");
   const [articleUrl, setArticleUrl] = useState("");
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceInterim, setVoiceInterim] = useState("");
+  const speechRecognitionRef = useRef(null);
   const [imagePreview, setImagePreview] = useState("");
   const [ocrLoading, setOcrLoading] = useState(false);
   const [record, setRecord] = useState(null);
   const [selectedQuote, setSelectedQuote] = useState("");
   const [loading, setLoading] = useState(false);
+  const [reportProgress, setReportProgress] = useState(0);
   const [error, setError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState([]);
@@ -161,6 +302,9 @@ function Dashboard({ user }) {
 
   const sampleCases = useMemo(() => EMPTY_SAMPLE, []);
   const analysis = record?.analysis;
+  const analysisBriefRef = useRef(null);
+  const analysisRecordBeforeLoadRef = useRef(record);
+  const wasLoadingRef = useRef(false);
   const selectedClaim = analysis?.claims?.find((claim) => claim.quote === selectedQuote);
   const factCheckStage = record?.pipeline?.find((step) => step.stage === "Fact-Check Lookup");
   const evidenceStage = record?.pipeline?.find((step) => step.stage === "Evidence Retriever");
@@ -171,6 +315,82 @@ function Dashboard({ user }) {
     if (stage.status === "cached" || stage.status === "hit") return "cached";
     return "no results or temporarily unavailable";
   }
+
+  function updateReportProgress(event) {
+    const element = event.currentTarget;
+    const maxScroll = element.scrollHeight - element.clientHeight;
+    setReportProgress(maxScroll > 0 ? Math.round((element.scrollTop / maxScroll) * 100) : 0);
+  }
+
+  useEffect(() => {
+    setReportProgress(0);
+  }, [record?.id]);
+
+  useEffect(() => {
+    let animationFrame = 0;
+    let removeScrollInterrupts = () => {};
+
+    if (loading) {
+      if (!wasLoadingRef.current) analysisRecordBeforeLoadRef.current = record;
+    } else if (wasLoadingRef.current && record && record !== analysisRecordBeforeLoadRef.current) {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const brief = analysisBriefRef.current;
+      if (brief && reduceMotion) {
+        brief.scrollIntoView({ behavior: "instant", block: "start" });
+      } else if (brief) {
+        const startY = window.scrollY;
+        const scrollMargin = Number.parseFloat(window.getComputedStyle(brief).scrollMarginTop) || 0;
+        const maxScrollY = document.documentElement.scrollHeight - window.innerHeight;
+        const targetY = Math.max(
+          0,
+          Math.min(maxScrollY, startY + brief.getBoundingClientRect().top - scrollMargin),
+        );
+        const distance = targetY - startY;
+        const duration = 1600;
+        let startTime;
+
+        const cancelAutoScroll = () => {
+          if (animationFrame) {
+            cancelAnimationFrame(animationFrame);
+            animationFrame = 0;
+          }
+          removeScrollInterrupts();
+        };
+        const onUserInteraction = () => cancelAutoScroll();
+        window.addEventListener("wheel", onUserInteraction, { passive: true });
+        window.addEventListener("touchstart", onUserInteraction, { passive: true });
+        window.addEventListener("keydown", onUserInteraction);
+        removeScrollInterrupts = () => {
+          window.removeEventListener("wheel", onUserInteraction);
+          window.removeEventListener("touchstart", onUserInteraction);
+          window.removeEventListener("keydown", onUserInteraction);
+        };
+
+        const animateScroll = (timestamp) => {
+          if (startTime === undefined) startTime = timestamp;
+          const progress = Math.min((timestamp - startTime) / duration, 1);
+          const easedProgress = progress < 0.5
+            ? 4 * progress ** 3
+            : 1 - ((-2 * progress + 2) ** 3) / 2;
+          window.scrollTo({ top: startY + distance * easedProgress, behavior: "instant" });
+          if (progress < 1) {
+            animationFrame = requestAnimationFrame(animateScroll);
+          } else {
+            animationFrame = 0;
+            removeScrollInterrupts();
+          }
+        };
+
+        animationFrame = requestAnimationFrame(animateScroll);
+      }
+    }
+    wasLoadingRef.current = loading;
+
+    return () => {
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      removeScrollInterrupts();
+    };
+  }, [loading, record]);
 
   useEffect(() => {
     fetch("/api/health")
@@ -185,6 +405,10 @@ function Dashboard({ user }) {
   useEffect(() => () => {
     if (imagePreview) URL.revokeObjectURL(imagePreview);
   }, [imagePreview]);
+
+  useEffect(() => () => {
+    speechRecognitionRef.current?.abort();
+  }, []);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -205,6 +429,72 @@ function Dashboard({ user }) {
     if (historyOpen) loadHistory();
   }, [historyOpen, loadHistory]);
 
+  function toggleVoiceInput() {
+    if (voiceListening) {
+      speechRecognitionRef.current?.stop();
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setError("Voice dictation is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      let finalTranscript = "";
+      let interimTranscript = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal) finalTranscript += result[0].transcript;
+      }
+      for (let index = 0; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (!result.isFinal) interimTranscript += result[0].transcript;
+      }
+      if (finalTranscript) {
+        setArticle((current) => {
+          const separator = current && !/\s$/.test(current) ? " " : "";
+          return `${current}${separator}${finalTranscript}`.slice(0, 20_000);
+        });
+      }
+      setVoiceInterim(interimTranscript.trim());
+    };
+    recognition.onerror = (event) => {
+      const messages = {
+        "audio-capture": "No microphone was found. Connect a microphone and try again.",
+        "not-allowed": "Microphone access was denied. Allow microphone access in your browser and try again.",
+        "service-not-allowed": "The browser blocked speech recognition.",
+        "no-speech": "No speech was detected. Try speaking closer to the microphone.",
+        network: "Speech recognition is unavailable due to a network error.",
+      };
+      setError(messages[event.error] || "Voice dictation stopped unexpectedly.");
+    };
+    recognition.onend = () => {
+      if (speechRecognitionRef.current === recognition) {
+        speechRecognitionRef.current = null;
+        setVoiceListening(false);
+        setVoiceInterim("");
+      }
+    };
+
+    try {
+      speechRecognitionRef.current = recognition;
+      recognition.start();
+      setVoiceListening(true);
+      setVoiceInterim("");
+      setError("");
+    } catch (startError) {
+      speechRecognitionRef.current = null;
+      setVoiceListening(false);
+      setError(`Could not start voice dictation: ${startError.message}`);
+    }
+  }
+
   async function runAnalysis(text = article, sourceType = inputMode) {
     const trimmed = text.trim();
     if (sourceType === "url" ? !articleUrl.trim() : !trimmed) {
@@ -212,6 +502,8 @@ function Dashboard({ user }) {
       return;
     }
     if (sourceType !== "url") setArticle(trimmed);
+    setRecord(null);
+    setReportProgress(0);
     setLoading(true);
     setError("");
     setSelectedQuote("");
@@ -230,6 +522,7 @@ function Dashboard({ user }) {
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new Error("Analysis service returned an invalid response.");
       }
+      setReportProgress(0);
       setRecord(payload);
       setArticle(payload.text || trimmed);
       if (historyOpen) loadHistory();
@@ -301,6 +594,7 @@ function Dashboard({ user }) {
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new Error("History service returned an invalid response.");
       }
+      setReportProgress(0);
       setRecord(payload);
       setArticle(payload.text);
       setArticleUrl(payload.source_url || "");
@@ -315,13 +609,27 @@ function Dashboard({ user }) {
 
   const riskStyle = CATEGORY_STYLE[analysis?.category] || CATEGORY_STYLE["Needs Context"];
   const certaintyAvailable = analysis?.source !== "Heuristic fallback" && Number.isFinite(analysis?.certainty);
+  const certaintyValue = certaintyAvailable
+    ? Math.max(0, Math.min(100, analysis.certainty))
+    : null;
   const evidenceSources = Array.isArray(analysis?.claims)
-    ? [...new Map(
-      analysis.claims
-        .flatMap((claim) => Array.isArray(claim.sources) ? claim.sources : [])
-        .filter((source) => source && typeof source.url === "string" && source.url)
-        .map((source) => [source.url, source]),
-    ).values()]
+    ? Array.from(
+      Array.from(new Map(
+        analysis.claims
+          .flatMap((claim) => Array.isArray(claim.sources) ? claim.sources : [])
+          .filter((source) => source && typeof source.url === "string" && source.url)
+          .map((source) => [source.url, source]),
+      ).values()).reduce((groups, source) => {
+        const publisher = typeof source.publisher === "string" && source.publisher.trim()
+          ? source.publisher.trim()
+          : "Independent source";
+        const key = publisher.toLowerCase();
+        const group = groups.get(key) || { key, publisher, sources: [] };
+        group.sources.push(source);
+        groups.set(key, group);
+        return groups;
+      }, new Map()).values(),
+    )
     : [];
   const liveConnected = analysis?.source === "NVIDIA NIM";
   const serviceLabel = health?.status !== "ok"
@@ -372,6 +680,7 @@ function Dashboard({ user }) {
         </Suspense>
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.04))]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,transparent,rgba(0,0,0,.04)_82%)]" />
+        <div className="dashboard-background-scrim absolute inset-0" />
       </div>
 
       <header className="sticky top-0 z-30 border-b border-slate-700/70 bg-ink/[.06] backdrop-blur-sm">
@@ -413,8 +722,8 @@ function Dashboard({ user }) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10">
-        <section aria-labelledby="sample-heading" className="mb-7">
+      <main className="dashboard-main relative z-10 mx-auto max-w-[1600px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10">
+        <section aria-labelledby="sample-heading" className="dashboard-samples mb-7">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="mono text-[9px] uppercase tracking-[.2em] text-slate-500">Quick start</p>
@@ -430,7 +739,7 @@ function Dashboard({ user }) {
                 aria-label={`Analyze sample: ${sample.title}`}
                 onClick={() => chooseSample(sample)}
                 disabled={loading}
-                className="silver-glow-card group flex min-h-[62px] items-center gap-3 rounded-xl border border-slate-700/75 bg-white/[.30] px-3.5 text-left backdrop-blur-none transition duration-200 hover:border-amber-300/35 hover:bg-white/[.35] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-wait disabled:opacity-60"
+                className="dashboard-sample-card silver-glow-card group flex min-h-[62px] items-center gap-3 rounded-xl border border-slate-700/75 bg-white/[.30] px-3.5 text-left backdrop-blur-none transition duration-200 hover:border-amber-300/35 hover:bg-white/[.35] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-wait disabled:opacity-60"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-300/15 bg-amber-300/[.06] text-amber-200 transition group-hover:border-amber-300/30 group-hover:bg-amber-300/10">
                   <Sparkles size={15} aria-hidden="true" />
@@ -453,8 +762,9 @@ function Dashboard({ user }) {
           </div>
         )}
 
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] xl:gap-6">
-          <section className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
+        <div className="dashboard-content-grid grid items-stretch gap-5 lg:grid-cols-[minmax(350px,.84fr)_minmax(0,1.16fr)] lg:gap-6">
+          <div className="min-w-0 space-y-5">
+          <section id="source-material" className="dashboard-source-material silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] shadow-none backdrop-blur-none">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800/[.06] text-slate-300"><Newspaper size={16} aria-hidden="true" /></span>
@@ -465,8 +775,8 @@ function Dashboard({ user }) {
               </div>
               <span className="mono text-[10px] text-slate-500">{(inputMode === "url" ? articleUrl.length : article.length).toLocaleString()} / 20,000</span>
             </div>
-            <div className="p-4 sm:p-5">
-              <div role="group" aria-label="Choose submission type" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-1 backdrop-blur-none">
+            <div className="dashboard-source-material__body p-4 sm:p-5">
+              <div role="group" aria-label="Choose submission type" className="dashboard-source-material__tabs mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-1 backdrop-blur-none">
                 {[
                   ["text", "Text", Type],
                   ["url", "Article URL", Link2],
@@ -517,11 +827,29 @@ function Dashboard({ user }) {
                     onChange={(event) => setArticle(event.target.value.slice(0, 20000))}
                     placeholder={inputMode === "image" ? "Extracted text will appear here. You can edit it before analysis." : "Paste the article or social post here…\n\nInclude the claim and any source or date shown."}
                     rows={inputMode === "image" ? 9 : 8}
-                    className="scrollbar-thin min-h-[240px] w-full resize-y rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-4 text-[14px] leading-7 text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
+                    className="dashboard-source-material__textarea scrollbar-thin w-full resize-y rounded-xl border border-slate-700/80 bg-neutral-950/[.06] p-4 text-[14px] leading-7 text-slate-100 placeholder:text-slate-300 backdrop-blur-none focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/10"
                   />
+                  <div className="mt-2 flex min-h-10 items-center justify-between gap-3">
+                    <p className="text-[11px] leading-5 text-slate-500" aria-live="polite">
+                      {voiceListening
+                        ? voiceInterim ? `Listening… ${voiceInterim}` : "Listening… speak now."
+                        : "Dictate into this field using your microphone."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={toggleVoiceInput}
+                      disabled={loading || ocrLoading}
+                      aria-label={voiceListening ? "Stop voice dictation" : "Start voice dictation"}
+                      aria-pressed={voiceListening}
+                      className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-50 ${voiceListening ? "border-red-400/40 bg-red-400/10 text-red-200 hover:bg-red-400/15" : "border-slate-700 bg-slate-900/20 text-slate-300 hover:border-slate-500 hover:text-white"}`}
+                    >
+                      {voiceListening ? <MicOff size={15} aria-hidden="true" /> : <Mic size={15} aria-hidden="true" />}
+                      {voiceListening ? "Stop dictation" : "Dictate"}
+                    </button>
+                  </div>
                 </>
               )}
-              <div className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-500">
+              <div className="dashboard-source-material__notice mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-500">
                 <Info size={14} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
                 <p>Risk and context signals only — not a definitive verdict or a replacement for newsroom review.</p>
               </div>
@@ -529,7 +857,8 @@ function Dashboard({ user }) {
                 type="button"
                 disabled={loading || ocrLoading || !canAnalyze}
                 onClick={() => runAnalysis(article, inputMode)}
-                className="silver-glow-card mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300/40 bg-panel/[.3] px-5 text-sm font-bold text-white shadow-[0_6px_25px_rgba(226,232,240,.12)] transition hover:border-slate-200/70 hover:bg-panel/[.42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-100"
+                aria-busy={loading}
+                className={`dashboard-source-material__analyze analysis-submit-button silver-glow-card mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300/40 bg-panel/[.3] px-5 text-sm font-bold text-white shadow-[0_6px_25px_rgba(226,232,240,.12)] transition hover:border-slate-200/70 hover:bg-panel/[.42] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-100 ${loading ? "is-loading" : ""}`}
               >
                 {loading ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
                 {loading ? "Examining the text…" : "Analyze this submission"}
@@ -542,153 +871,12 @@ function Dashboard({ user }) {
               )}
             </div>
           </section>
+          </div>
 
-          <section className="min-w-0 space-y-5" aria-live="polite">
-            <div className="risk-output-card silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-100 shadow-none backdrop-blur-none">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 px-5 py-5 sm:px-6">
-                <div>
-                  <div className="mono mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-slate-500">
-                    <span className="h-1.5 w-1.5 rounded-full bg-sky-400" /> Analysis brief
-                  </div>
-                  <h2 className="text-lg font-semibold tracking-tight text-white">Uncertainty &amp; risk signals</h2>
-                  <p className="mt-1 text-xs text-slate-500">A reading aid, not a final determination</p>
-                  {analysis && (
-                    <p role="status" className="silver-glow-card mt-2 max-w-xl rounded-lg border border-amber-400/20 bg-white/[.30] px-3 py-2 text-[10px] font-bold leading-5 text-white">
-                      {analysis.source === "Heuristic fallback"
-                        ? "Heuristic-only result — the live model did not complete."
-                        : analysis.source === "Pre-cached sample analysis"
-                          ? "Illustrative sample result — not a live fact-check."
-                          : analysis.source === "Claim cache"
-                            ? "Reused a cached claim assessment."
-                            : "Model assessment; it does not prove a claim is accurate."}
-                      {" "}Independent sources: Google Fact Check {lookupStatus(factCheckStage)}; trusted-site search {lookupStatus(evidenceStage)}.
-                    </p>
-                  )}
-                </div>
-                {analysis && (
-                  <span className={`inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-semibold ${riskStyle}`}>
-                    {analysis.category}
-                  </span>
-                )}
-              </div>
+          <section className="analysis-side-stack min-w-0" aria-live="polite">
+            <AnalysisPipelinePanel loading={loading} record={record} />
 
-              {analysis ? (
-                <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(245px,.88fr)]">
-                  <div>
-                    <div className="flex items-end gap-3">
-                      <span className="text-4xl font-semibold tracking-tight text-white">
-                        {certaintyAvailable ? analysis.certainty : "N/A"}
-                        {certaintyAvailable && <span className="text-xl text-white">%</span>}
-                      </span>
-                      <span className="pb-1.5 text-xs font-bold text-white">
-                        {certaintyAvailable ? "assessment certainty" : "no calibrated confidence score"}
-                      </span>
-                    </div>
-                    <p className="mt-3 max-w-xl text-sm font-bold leading-6 text-white">{analysis.summary}</p>
-                    <div className="silver-glow-card mt-4 rounded-xl border border-slate-700/80 bg-white/[.30] p-3.5">
-                      <div className="text-[11px] font-bold text-white">Independent evidence</div>
-                      {evidenceSources.length ? (
-                        <>
-                          <p className="mt-1 text-[10px] font-semibold leading-4 text-white">
-                            {evidenceSources.length} source{evidenceSources.length === 1 ? "" : "s"} found. These are references to review, not proof on their own.
-                          </p>
-                          <div className="mt-2 space-y-2">
-                            {evidenceSources.slice(0, 3).map((source) => (
-                              <a
-                                key={source.url}
-                                href={source.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="block rounded-lg border border-slate-700/70 bg-white/[.20] px-2.5 py-2 transition hover:bg-white/[.25]"
-                              >
-                                <span className="block text-[10px] font-bold text-white">
-                                  {source.publisher} · {source.source_type || "Source"}
-                                </span>
-                                {source.snippet && (
-                                  <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-white">
-                                    {source.snippet}
-                                  </span>
-                                )}
-                              </a>
-                            ))}
-                          </div>
-                        </>
-                      ) : (
-                        <p className="mt-1 text-[10px] font-semibold leading-4 text-white">
-                          No external sources were retrieved. No results does not establish whether the claim is accurate.
-                        </p>
-                      )}
-                    </div>
-                    <div className="silver-glow-card mt-4 rounded-xl border border-amber-400/15 bg-white/[.30] p-3.5">
-                      <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-amber-200"><Info size={14} aria-hidden="true" /> Uncertainty notes</div>
-                      <ul className="space-y-1.5 pl-4 text-[11px] font-bold leading-5 text-white">
-                        {analysis.uncertainty_notes?.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
-                      </ul>
-                    </div>
-                  </div>
-                  <div className="silver-glow-card space-y-4 rounded-xl border border-slate-700/80 bg-white/[.30] p-4 backdrop-blur-none">
-                    {SIGNALS.map(([key, title, description]) => {
-                      const value = analysis.signals?.[key] ?? 0;
-                      return (
-                        <div key={key} title={description}>
-                          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
-                            <span className="font-bold text-white">{title}</span>
-                            <span className="mono font-bold text-white">{value}%</span>
-                          </div>
-                          <div className="signal-track h-1.5 overflow-hidden rounded-full">
-                            <div
-                              className={`signal-fill h-full rounded-full ${key === "source_attribution" || key === "context_completeness" ? "bg-sky-400" : value >= 70 ? "bg-orange-400" : "bg-amber-400"}`}
-                              style={{ width: `${value}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                    <div className="border-t border-slate-800 pt-3 text-[10px] font-bold leading-4 text-white">
-                      Signals describe text patterns, not the accuracy of an article.
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center">
-                  <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-700 bg-slate-800/[.06] text-slate-400"><MessageSquareText size={21} aria-hidden="true" /></span>
-                  <p className="text-sm font-medium text-slate-300">Your analysis will appear here</p>
-                  <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">Paste a submission or choose a sample to inspect claims and context cues.</p>
-                </div>
-              )}
-            </div>
-
-            {record?.pipeline?.length > 0 && (
-              <details className="silver-glow-card group overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
-                <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-800/10">
-                  <span className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-                    <FileSearch2 size={15} className="text-sky-300" aria-hidden="true" />
-                    Analysis pipeline
-                    <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[9px] font-medium text-slate-400">{record.pipeline.length} stages</span>
-                  </span>
-                  <span className="mono text-[10px] text-slate-400">
-                    {record.metrics?.latency_ms ?? 0} ms · {(record.metrics?.input_tokens ?? 0) + (record.metrics?.output_tokens ?? 0)} tokens
-                    {record.metrics?.estimated_cost_usd != null ? ` · $${record.metrics.estimated_cost_usd}` : ""}
-                  </span>
-                </summary>
-                <ol className="space-y-2 border-t border-slate-800 px-5 py-4">
-                  {record.pipeline.map((step, index) => (
-                    <li key={`${step.stage}-${index}`} className="flex gap-3">
-                      <span className={`mono mt-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border text-[9px] ${step.status === "completed" || step.status === "cached" || step.status === "hit" ? "border-sky-400/30 bg-sky-400/10 text-sky-200" : "border-slate-700 bg-slate-800 text-slate-400"}`}>{index + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                          <span className="text-[11px] font-semibold text-slate-200">{step.stage}</span>
-                          <span className="mono text-[9px] text-slate-500">{step.status} · {step.duration_ms} ms</span>
-                        </div>
-                        <p className="mt-0.5 text-[10px] leading-4 text-slate-500">{step.detail}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            )}
-
-            <div className="silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
+            <div id="claim-reader" className="analysis-claim-reader silver-glow-card overflow-hidden rounded-2xl border border-slate-700/80 bg-white/[.30] backdrop-blur-none">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800/[.06] text-amber-300"><FileSearch2 size={16} aria-hidden="true" /></span>
@@ -701,7 +889,7 @@ function Dashboard({ user }) {
                 </div>
                 {record?.created_at && <span className="mono text-[10px] text-slate-500">{formatTime(record.created_at)}</span>}
               </div>
-              <div className="p-5 sm:p-6">
+              <div className="analysis-claim-reader__content p-5 sm:p-6">
                 <HighlightedText
                   text={record?.text || ""}
                   claims={analysis?.claims || []}
@@ -770,12 +958,38 @@ function Dashboard({ user }) {
                 Before you share <ChevronRight size={14} aria-hidden="true" />
               </button>
             </div>
+
           </section>
         </div>
-        <footer className="mt-9 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-4 text-[10px] text-slate-600">
-          <span>IsFake · AI-assisted verification cues</span>
-          <span>{analysis?.source || "Analysis results require independent editorial judgment."}</span>
-        </footer>
+        <AnalysisBrief
+          sectionRef={analysisBriefRef}
+          analysis={analysis}
+          loading={loading}
+          riskStyle={riskStyle}
+          certaintyAvailable={certaintyAvailable}
+          certaintyValue={certaintyValue}
+          factCheckStatus={lookupStatus(factCheckStage)}
+          evidenceStatus={lookupStatus(evidenceStage)}
+          evidenceSources={evidenceSources}
+          reportProgress={reportProgress}
+          recordId={record?.id}
+          onScroll={updateReportProgress}
+          signals={SIGNALS}
+        />
+        <IsFakeFooter
+          height="clamp(280px, 42vw, 360px)"
+          headline="Look past the headline."
+          subline="Review the claim, evidence, and context before sharing."
+          contactLines={["Independent source review", "AI-assisted signals, human judgment"]}
+          copyright={["(c) 2026 IsFake", "Not a definitive fact-check"]}
+          className="mt-10 rounded-2xl border border-slate-700/80"
+          style={{
+            "--color-background": "#111827",
+            "--color-foreground": "#f5f5f5",
+            "--color-muted-foreground": "#94a3b8",
+            "--color-primary": "#f59e0b",
+          }}
+        />
       </main>
 
       {historyOpen && (
